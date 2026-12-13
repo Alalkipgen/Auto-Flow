@@ -59,6 +59,8 @@ fun HomeScreen(
     notice: String? = null,
     /** A newer version; [onOpenUpdate] updates (Android) or opens the Download Page, [onDismissUpdate] = Later for that version. */
     update: io.github.alalkipgen.autoflow.ui.settings.UpdateNotice? = null,
+    /** Under the notice: One-tap update's progress or failure, else the release's What's new; null = nothing. */
+    updateLine: String? = null,
     onOpenUpdate: () -> Unit = {},
     onDismissUpdate: () -> Unit = {},
     recent: List<ProjectEntry> = emptyList(),
@@ -115,8 +117,9 @@ fun HomeScreen(
                 io.github.alalkipgen.autoflow.ui.components.WrapRow(spacing = 8.dp) {
                     GlassButton(My.breakSyllables(tr(UiText.UPDATE_AVAILABLE, "version" to u.version)), onOpenUpdate, Modifier.testTag("home-update"),
                         icon = AfIcons.Regular.DownloadSimple, small = true, trailingIcon = AfIcons.Regular.ArrowSquareOut)
-                    GlassButton(tr(UiText.V3_LATER), onDismissUpdate, Modifier.testTag("home-update-later"), small = true)
+                    GlassButton(tr(UiText.UPDATE_LATER), onDismissUpdate, Modifier.testTag("home-update-later"), small = true)
                 }
+                updateLine?.let { AfText(My.breakSyllables(it), Modifier.testTag("home-update-line"), muted = true) }
             }
             if (wide && running.isNotEmpty()) HeroRow({ QuickRecapWizardCard(onQuickRecapStart, onNewRecap, backHandler, wide = true, watchStart = watchStart) }) {
                 HomeSection(tr(UiText.JOB_RUNNING), Modifier.testTag("home-running"), { SeeAll(onViewJobs, "home-view-jobs") }) {

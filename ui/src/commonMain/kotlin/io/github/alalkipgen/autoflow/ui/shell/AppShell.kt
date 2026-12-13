@@ -263,6 +263,10 @@ private fun StudioV2App(
     val noUpdate = remember { kotlinx.coroutines.flow.MutableStateFlow<io.github.alalkipgen.autoflow.ui.settings.UpdateNotice?>(null) }
     val update by (updates?.notice ?: noUpdate).collectAsState()
     val urls = remember(shellKoin) { shellKoin.getOrNull<io.github.alalkipgen.autoflow.platform.UrlOpener>() }
+    // One-tap update (Android only): Update downloads, checks and installs the package; elsewhere it opens the Download Page.
+    val updater = remember(shellKoin) { shellKoin.getOrNull<io.github.alalkipgen.autoflow.ui.settings.AppUpdater>() }
+    val noProgress = remember { kotlinx.coroutines.flow.MutableStateFlow<io.github.alalkipgen.autoflow.ui.settings.UpdateProgress>(io.github.alalkipgen.autoflow.ui.settings.UpdateProgress.Idle) }
+    val updateProgress by (updater?.state ?: noProgress).collectAsState()
     var nav by remember { mutableStateOf(V2Nav()) }
     var showExitDialog by remember { mutableStateOf(false) }
     val currentProject = koinInject<io.github.alalkipgen.autoflow.ui.projects.CurrentProject>()
@@ -355,7 +359,14 @@ private fun StudioV2App(
                     onOpenSettings = { nav = nav.copy(settings = true) },
                     aiWarning = aiWarning,
                     update = update,
-                    onOpenUpdate = { update?.let { urls?.open(it.url) } },
+                    updateLine = updateLine(update, updateProgress),
+                    onOpenUpdate = {
+                        update?.let { u ->
+                            val apk = u.android
+                            val wrong = updateProgress == io.github.alalkipgen.autoflow.ui.settings.UpdateProgress.Failed(io.github.alalkipgen.autoflow.ui.settings.UpdateFailure.WRONG_FILE)
+                            if (updater == null || apk == null || wrong) urls?.open(u.url) else updater.start(u.version, apk)
+                        }
+                    },
                     onDismissUpdate = { updates?.dismiss() },
                     notice = subtitlesState.notice?.takeIf { subtitlesState.dir == null }?.text(LocalUiLanguage.current)
                         ?: dashboardState.notice?.text(LocalUiLanguage.current) ?: dashboardState.message,
@@ -714,4 +725,26 @@ fun AutoFlowLogo(size: Dp, modifier: Modifier = Modifier) {
 private fun subtitlesVlcDir(): String? {
     val media = koinInject<io.github.alalkipgen.autoflow.ui.media.MediaTools>()
     return remember(media) { media.vlcDir() }
+}
+
+/** The line under Home's update notice: what One-tap update is doing, else the release's What's new. */
+@Composable
+private fun updateLine(
+    update: io.github.alalkipgen.autoflow.ui.settings.UpdateNotice?,
+    progress: io.github.alalkipgen.autoflow.ui.settings.UpdateProgress,
+): String? {
+    if (update == null) return null
+    return when (progress) {
+        is io.github.alalkipgen.autoflow.ui.settings.UpdateProgress.Downloading ->
+            tr(UiText.UPDATE_DOWNLOADING, "percent" to if (progress.total > 0) (progress.done * 100 / progress.total).coerceIn(0, 100) else 0)
+        io.github.alalkipgen.autoflow.ui.settings.UpdateProgress.Checking -> tr(UiText.UPDATE_CHECKING)
+        io.github.alalkipgen.autoflow.ui.settings.UpdateProgress.NeedsPermission -> tr(UiText.UPDATE_ALLOW)
+        io.github.alalkipgen.autoflow.ui.settings.UpdateProgress.Installing -> tr(UiText.UPDATE_INSTALLING)
+        is io.github.alalkipgen.autoflow.ui.settings.UpdateProgress.Failed -> when (progress.reason) {
+            io.github.alalkipgen.autoflow.ui.settings.UpdateFailure.NETWORK -> tr(UiText.UPDATE_NETWORK_FAILED)
+            io.github.alalkipgen.autoflow.ui.settings.UpdateFailure.WRONG_FILE -> tr(UiText.UPDATE_WRONG_FILE)
+            io.github.alalkipgen.autoflow.ui.settings.UpdateFailure.INSTALL -> tr(UiText.UPDATE_INSTALL_FAILED)
+        }
+        io.github.alalkipgen.autoflow.ui.settings.UpdateProgress.Idle -> update.notes.takeIf { it.isNotBlank() }?.let { tr(UiText.UPDATE_WHATS_NEW, "notes" to it) }
+    }
 }

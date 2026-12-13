@@ -113,6 +113,8 @@ fun androidModule(app: Application) = module {
             SelfTestActivity.open(app)
         }
     }
+    // One-tap update: Home's Update downloads, checks and installs the release's package.
+    single<io.github.alalkipgen.autoflow.ui.settings.AppUpdater> { ApkUpdater(app, get(), BuildConfig.VERSION_NAME) }
     // Exit hook so the UI can call finishAffinity from the dialog.
     single<AppExit> { AppExit { /* set by MainActivity */ } }
 }

@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Movie Recap: recording the narration; asked the first time ● Record is tapped. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- One-tap update: Android's installer gets the release's package (ApkUpdater); the user confirms each install. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:name=".android.AutoFlowApp"
@@ -59,6 +61,10 @@
         <!-- Render queue: the render notification's Cancel (stops that render only; the queue goes on). -->
         <receiver
             android:name=".android.render.RenderCancelReceiver"
+            android:exported="false" />
+        <!-- One-tap update: the installer's confirm screen, then success or failure (ApkUpdater). -->
+        <receiver
+            android:name=".android.UpdateStatusReceiver"
             android:exported="false" />
         <!-- Export screen: open / share the rendered mp4 (AndroidFileShare). -->
         <provider
