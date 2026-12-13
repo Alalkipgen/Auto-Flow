@@ -26,8 +26,10 @@ Rules for every textMy:
 ## Request
 
 - Each scene line says `at most N syllables`, N = the scene's budget in seconds (`RecapFit.budgetMs`: the scene
-  less the voice's lead and the pause after it, 0.4 s) × `lint.maxSyllablesPerSecond` (`config/lint.json`, 4
-  today), what lint's Too long and the fit chip count too; the style line says the same rate.
+  less the voice's lead and the pause after it, 0.4 s) × the rate, what lint's Too long and the fit chip count
+  too; the style line says the same rate. The rate is the recap's locked voice's Voice pace once that voice is
+  measured (rounded to 0.1, within 3–5, fixed for the whole run and saved as the story's `rate`), else
+  `lint.maxSyllablesPerSecond` (`config/lint.json`, 4 today). The system prompt is the same at every rate.
 - Commentary style: reactions are about the story, never about the video.
 - Hook "Quote": a memorable line retold as reported speech.
 - Register line, names, summary, parts, context, schema and retries as described in

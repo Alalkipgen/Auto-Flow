@@ -199,6 +199,8 @@ class ExportModel(
     private val quality: PreflightQuality? = null,
     /** On-device voice removal for the recap's music bed (null = not in this build). */
     val removals: io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals? = null,
+    /** Voice pace: a finished recap render teaches its takes' voices their pace; null = not kept. */
+    private val voicePace: io.github.alalkipgen.autoflow.core.recap.VoicePaceStore? = null,
 ) : io.github.alalkipgen.autoflow.ui.dubbing.CaptionStyleEditor, io.github.alalkipgen.autoflow.ui.dubbing.BrandEditor {
     /** The recap job and its Exact frames, the same graph as the Recap screen's Style preview. */
     private val frames = frames ?: RecapFrames(session, settings, fs, null, builtInFonts)
@@ -505,8 +507,17 @@ class ExportModel(
         watch(open.dir) {
             q.observe(id).transformWhile { emit(it); !it.finished }.collect { st ->
                 follow(open.dir, id, st, preview = quality == Quality.PREVIEW && st.finished)
+                if (st is RenderState.Done) learnPace(open)
             }
         }
+    }
+
+    /** Voice pace: the rendered project's current takes, from its own folder (each set of takes counts once). */
+    private fun learnPace(open: OpenProject) {
+        val store = voicePace ?: return
+        val recap = open.project.recap ?: return
+        val story = frames.story(open) ?: return
+        runCatching { store.record(io.github.alalkipgen.autoflow.core.recap.VoicePace.samples(recap, story, frames.lexicon?.value ?: io.github.alalkipgen.autoflow.core.recap.Lexicon.EMPTY)) }
     }
 
     /** [run] is its project's new run; the screen shows it (without the last message) while that project is shown. */

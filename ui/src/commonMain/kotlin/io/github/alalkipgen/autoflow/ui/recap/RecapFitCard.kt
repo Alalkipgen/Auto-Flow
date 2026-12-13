@@ -74,6 +74,10 @@ internal fun FitRow.statusIcon(): Pair<ImageVector, Color> = when (status) {
 fun fitFooter(recap: RecapV2, rows: List<FitRow>, language: UiLanguage = UiLanguage.ENGLISH): String =
     UiText.FIT_FOOTER.text(language, "totalMsrows" to (clock(RecapFit.totalMs(rows))), "targetMs" to (clock(recap.targetMs)), "size" to (rows.size), "takeMsnull" to (rows.count { it.takeMs != null }))
 
+/** "Voice pace: Nilar 3.7 syllables/s (measured)": the rate scripts, lint and clip matching use for the locked voice. */
+fun voicePaceLine(pace: io.github.alalkipgen.autoflow.core.recap.VoicePaceStore.Pace, language: UiLanguage = UiLanguage.ENGLISH): String =
+    UiText.FIT_VOICE_PACE.text(language, "voice" to pace.voice, "rate" to pace.rate)
+
 /** Card 5 · Fit check: one row per scene, movie sound, looks, captions, then Export. */
 @Composable
 internal fun FitCard(model: RecapModel, state: RecapUiState, recap: RecapV2, onGoToExport: () -> Unit) {
@@ -114,6 +118,10 @@ internal fun FitCard(model: RecapModel, state: RecapUiState, recap: RecapV2, onG
         RecapShortenButton(model, "shorten:${state.projectDir}", shortenAll, tr(UiText.RECAP_SHORTEN_ALL, "n" to shortenAll.size),
             !state.busy && state.recording == null, "fit-shorten-all")
         AfText(fitFooter(recap, rows, LocalUiLanguage.current), bold = true)
+        // Voice pace: shown once the locked voice has a sample; without one the fixed rate stays and nothing shows.
+        remember(recap) { model.voicePace() }?.let {
+            AfText(voicePaceLine(it, LocalUiLanguage.current), Modifier.testTag("fit-voice-pace"), muted = true, size = 12.sp)
+        }
         val idle = !state.busy && state.recording == null
         AfText(tr(UiText.MOVIE_SOUND_UNDER_VOICE), muted = true, size = 12.sp)
         WrapRow {

@@ -161,6 +161,10 @@ private fun StyleTimingControls(model: RecapModel, state: RecapUiState, recap: R
             if (rows.any { it.differsFromRecommended })
                 GlassButton(tr(UiText.FIT_APPLY_RECOMMENDED), { if (idle) model.applyRecommendedFit() }, Modifier.testTag("fit-apply-recommended"), small = true)
             RecapShortenButton(model, shortenKey, shortenAll, tr(UiText.RECAP_SHORTEN_ALL, "n" to shortenAll.size), idle, "fit-shorten-all", glass = true)
+        }
+        // Voice pace: shown once the locked voice has a sample.
+        remember(recap) { model.voicePace() }?.let {
+            AfText(voicePaceLine(it, LocalUiLanguage.current), Modifier.testTag("fit-voice-pace"), muted = true, type = AfType.Caption)
         } }
     }
 }

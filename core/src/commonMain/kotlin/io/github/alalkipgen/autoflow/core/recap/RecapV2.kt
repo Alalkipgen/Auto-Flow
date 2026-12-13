@@ -28,6 +28,13 @@ data class RecapStory(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val prompts: String? = null,
+    /**
+     * The syllables per second ✨ Write script sized this story with when it was the voice's measured Voice pace; lint's
+     * Too long checks the story at the same rate. null = lint's rate (older stories and unmeasured voices).
+     */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val rate: Double? = null,
 ) {
     val durationMs: Long get() = blocks.sumOf { it.durationMs }
 
