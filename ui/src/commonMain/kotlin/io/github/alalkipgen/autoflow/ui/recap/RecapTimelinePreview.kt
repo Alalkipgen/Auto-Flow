@@ -167,6 +167,11 @@ internal fun RecapTimelinePreview(model: RecapModel, blockId: String? = null, st
                     // Collapsed: the decoder keeps running in a 1 px slot; the idle line would only be clipped there.
                     else if (!(top && collapsed.value)) AfText(tr(UiText.PREPARING_FRAME), muted = true)
                 }
+                // 🎬 Film moment: the film's own sound plays here in the render only (the preview stays narration and music),
+                // so the marker says so; the clip comes from the same timeline the preview plays.
+                if (source.timeline.clipAt(outputMs)?.film == true && !(top && collapsed.value))
+                    ToneChip(tr(UiText.FILM_MOMENT), io.github.alalkipgen.autoflow.ui.theme.Tone.Neutral,
+                        Modifier.align(androidx.compose.ui.Alignment.TopStart).padding(8.dp).testTag("timeline-film-moment"))
             }
         }
         if (top) {

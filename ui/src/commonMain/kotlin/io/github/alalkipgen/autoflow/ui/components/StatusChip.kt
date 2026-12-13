@@ -31,7 +31,8 @@ enum class StudioStatus(val text: UiText) {
     SCRIPT_CHANGED(UiText.V3_SCRIPT_CHANGED), RUNNING(UiText.JOB_RUNNING), QUEUED(UiText.JOB_QUEUED),
     PAUSED(UiText.JOB_PAUSED), FAILED(UiText.JOB_FAILED), DONE(UiText.JOB_DONE), ACCEPTED(UiText.ACCEPTED),
     PLANNED(UiText.V3_PLANNED), CANCELLED(UiText.JOB_CANCELLED),
-    SAVED(UiText.V3_SAVED), SAVING(UiText.SAVING), UNSAVED(UiText.V3_UNSAVED), SAVE_FAILED(UiText.V3_SAVE_FAILED);
+    SAVED(UiText.V3_SAVED), SAVING(UiText.SAVING), UNSAVED(UiText.V3_UNSAVED), SAVE_FAILED(UiText.V3_SAVE_FAILED),
+    FILM_MOMENT(UiText.FILM_MOMENT_STATUS);
 
     val color: Color get() = when (this) {
         FITS, DONE, ACCEPTED, SAVED -> AutoFlowColors.Green
@@ -58,6 +59,7 @@ enum class StudioStatus(val text: UiText) {
         FAILED, SAVE_FAILED -> AfIcons.Fill.XCircle
         CANCELLED -> AfIcons.Fill.Close
         NO_VOICE -> AfIcons.Fill.Wave
+        FILM_MOMENT -> AfIcons.Fill.Film
     }
     fun label(language: UiLanguage, deltaMs: Long? = null): String {
         if (this != TIMING) return text.text(language)

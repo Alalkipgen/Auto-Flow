@@ -44,6 +44,9 @@ data class RenderGraph(
     val durationMs: Long
         get() = clips.withIndex().sumOf { (i, c) -> c.durationMs - if (i > 0) c.crossfadeMs else 0 }
 
+    /** Film moments: some clips play the film's own sound at full level ([Clip.film]), so the clips' sound is needed. */
+    val hasFilm: Boolean get() = clips.any { it.film }
+
     companion object {
         const val SCHEMA_VERSION = 1
     }
@@ -73,6 +76,14 @@ data class Clip(
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val sourceDurationMs: Long? = null,
+    /**
+     * Film moment (a narrated render): this clip plays the movie's own track at gain 1.0 — never [VoiceTrack.clipsSound]
+     * — faded in and out over `RenderCompiler.FILM_FADE_MS` at its edges, and the background music goes down under it.
+     * The other clips then play at [VoiceTrack.clipsVolume] each. Never written while false.
+     */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val film: Boolean = false,
 ) {
     val durationMs: Long get() = trimOutMs - trimInMs
 

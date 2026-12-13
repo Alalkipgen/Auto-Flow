@@ -190,6 +190,11 @@ A change to a decision is a new line here, in the same pull request as the code.
   (2026-11-13, 2026-11-14)
 - **Live preview.** The steps play the picture with layers, captions, voice and music before any
   render, placed by the export's own functions within ±2 %. (2026-11-13, 2026-11-21)
+- **Film moments.** The owner marks a block as a film moment (never the model): no narration or caption, the
+  film's own sound at gain 1.0 with 150 ms fades at its clip edges, the music at the duck level over it. The
+  film's sound is in the render only; the live preview shows a marker instead (playing movie sound live on
+  VLCJ and ExoPlayer was rejected: it would reverse Live preview for a preview-only gain). Checked without
+  listening by `FilmMomentFfmpegTest`. (2026-12-13)
 - **Smart Fit.** A take longer than its block offers, in order: cut long pauses, speed the voice,
   slow the picture, shorten the text (✨ Shorten, with approval). Limits from the Voice Bench: no voice
   speed-up, picture down to 0.8×. ✨ Shorten aims below the longest take a fit can still hold, from the

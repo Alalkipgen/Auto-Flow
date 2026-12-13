@@ -37,6 +37,8 @@ import io.github.alalkipgen.autoflow.core.text.WordTiming
  * chunk edges `captions.chunkEdits`; burned in when `captions.burn` and a font is set; always as `.srt` — the same
  * cues), and the sound settings (`recap.audio`): voice polish, background music [bgmFile] with ducking, loudness;
  * with `audio.removeVoices` the caller passes the movie's music & effects as `movieSound`, read at each clip's times.
+ * A film moment (`RecapBlock.film`) is never voiced or captioned: its clips play the film's own track at full level
+ * ([Clip.film]) and the music goes down under them.
  * The v1 overloads convert with [toV2] (lossless) and use the same code.
  */
 object RecapRender {
@@ -65,8 +67,11 @@ object RecapRender {
         val layout = layout(recap, story, takeFile, lexicon, fit)
         // Every clip of every block in order; Smart Fit: slowFactor on the clips (SLOW_VIDEO), speedFactor on
         // the voice (SPEED), the played length of a held last clip (FREEZE).
+        // A film moment's clips play the film's own sound (no take, no caption: its block is never voiced here).
         val clips = layout.flatMap { p ->
-            p.clips.map { c -> Clip(artifact = null, source = movie.file, trimInMs = c.inMs, trimOutMs = c.outMs, slowFactor = p.row.videoSlow, sourceDurationMs = c.playMs) }
+            val film = story.blocks[p.row.segment].film
+            p.clips.map { c -> Clip(artifact = null, source = movie.file, trimInMs = c.inMs, trimOutMs = c.outMs, slowFactor = p.row.videoSlow,
+                sourceDurationMs = c.playMs, film = film) }
         }
         val cues = layout.mapNotNull { p ->
             p.voiced?.let { VoiceCue(it.file, p.startMs + p.row.leadMs, speedFactor = p.row.voiceSpeed, trimStartMs = it.take.leadMs) }
@@ -128,7 +133,7 @@ object RecapRender {
             var at = p.startMs
             p.clips.mapIndexed { ordinal, c ->
                 RecapTimelineClip(story.blocks[p.row.segment].id, ordinal, at, at + c.durationMs,
-                    c.inMs, p.row.videoSlow, duration, c.playMs).also { at += c.durationMs }
+                    c.inMs, p.row.videoSlow, duration, c.playMs, film = story.blocks[p.row.segment].film).also { at += c.durationMs }
             }
         }
         val voice = placed.mapNotNull { p ->

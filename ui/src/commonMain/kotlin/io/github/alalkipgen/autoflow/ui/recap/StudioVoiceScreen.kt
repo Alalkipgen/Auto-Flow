@@ -37,14 +37,17 @@ internal fun voiceBlockViews(state: RecapUiState, fit: io.github.alalkipgen.auto
         val take = state.currentTake(row.segment)
         // The spoken voice at its Fit speed against the scene's budget (RecapFit.budgetMs: less the lead and the tail).
         val delta = take?.let { (it.spokenMs / row.voiceSpeed).toLong() - RecapFit.budgetMs(row.sceneMs, row.leadMs) }
+        // A film moment is never voiced: it plays the film's own sound, so it needs no attention here.
         val status = when {
+            block.film -> StudioStatus.FILM_MOMENT
             state.isStale(row.segment) -> StudioStatus.SCRIPT_CHANGED
             take == null -> StudioStatus.NO_VOICE
             delta != null && abs(delta) > 400 -> StudioStatus.TIMING
             else -> StudioStatus.FITS
         }
         val different = recap.takeFor(block.id)?.voiceStatus(recap.voiceLock) in setOf(TakeVoiceStatus.DIFFERENT, TakeVoiceStatus.UNKNOWN)
-        VoiceBlockView(row.segment, block, row, status, delta, take != null, status != StudioStatus.FITS || different)
+        VoiceBlockView(row.segment, block, row, status, delta, take != null,
+            !block.film && (status != StudioStatus.FITS || different))
     }
 }
 
@@ -65,7 +68,7 @@ internal fun StudioVoiceScreen(model: RecapModel, navigation: RecapNavigation?, 
     val job = recapSpeakAllJob(model, state)
     val idle = !state.busy && state.recording == null && job?.active != true
     val gate = RecapRulesV2.canVoice(recap, state.story)
-    val remaining = rows.count { !it.voiced && SpokenText.of(it.block, state.lexicon).isNotBlank() }
+    val remaining = rows.count { !it.voiced && !it.block.film && SpokenText.of(it.block, state.lexicon).isNotBlank() }
     val scroll = key(state.projectDir, selected?.id) { rememberScrollState() }
     val back = { if (selected != null) selected = null else navigation?.back?.invoke(); Unit }
     navigation?.handleBack?.invoke(detail != null, back)
@@ -129,8 +132,9 @@ internal fun StudioVoiceScreen(model: RecapModel, navigation: RecapNavigation?, 
                             GlassButton(My.breakSyllables(tr(UiText.V3_FIX_TIMING)), { selected = VoiceSelection(row.block.id, showFit = true) },
                                 Modifier.testTag("voice-fit-${row.index}"), icon = AfIcons.Regular.Wrench, small = true)
                         // Re-voice (a take exists or the script changed) is secondary; Generate voice is the block's primary action.
+                        // A film moment has neither: it is never spoken.
                         val revoice = row.voiced || state.isStale(row.index)
-                        GlassButton(My.breakSyllables(tr(if (revoice) UiText.V3_REVOICE else UiText.V3_GENERATE_VOICE)),
+                        if (!row.block.film) GlassButton(My.breakSyllables(tr(if (revoice) UiText.V3_REVOICE else UiText.V3_GENERATE_VOICE)),
                             { selected = VoiceSelection(row.block.id) }, Modifier.testTag("voice-open-${row.index}"),
                             kind = if (revoice) ButtonKind.Secondary else ButtonKind.Primary,
                             icon = if (revoice) AfIcons.Regular.Redo else AfIcons.Regular.Wave, small = true)

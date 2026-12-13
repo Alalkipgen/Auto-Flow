@@ -66,6 +66,8 @@ internal fun StudioVoiceDetail(model: RecapModel, state: RecapUiState, row: Voic
     TileCard(tr(UiText.VOICE), RecapTiles.Voice) {
         VoiceLockControls(model, state, recap, !state.busy && state.recording == null, compact = true, glass = true)
     }
+    // A film moment is never spoken: no timing fix, takes or voice card (its takes are kept for when it is unmarked).
+    if (row.block.film) return
     SectionCard(tr(UiText.V3_FIX_TIMING), initiallyExpanded = showFit || row.status == StudioStatus.TIMING, tile = RecapTiles.FixTiming) {
         SmartFitChoices(model, recap, row.block.id, row.fit, !state.busy && state.recording == null, showOverrunHint = false, glass = true)
     }
@@ -164,7 +166,8 @@ internal fun StudioBlockVoiceAction(model: RecapModel, state: RecapUiState, row:
     var pending by remember(state.projectDir, row.block.id) { mutableStateOf<BlockVoiceRequest?>(null) }
     var rejected by remember(state.projectDir, row.block.id) { mutableStateOf(false) }
     val idle = !state.busy && state.recording == null
-    val allowed = idle && state.recap?.let { RecapRulesV2.canVoice(it, state.story).allowed } == true && SpokenText.of(row.block, state.lexicon).isNotBlank()
+    val allowed = idle && !row.block.film && state.recap?.let { RecapRulesV2.canVoice(it, state.story).allowed } == true &&
+        SpokenText.of(row.block, state.lexicon).isNotBlank()
     val revoice = row.voiced || state.isStale(row.index)
     val label = tr(if (revoice) UiText.V3_REVOICE_BLOCK else UiText.V3_GENERATE_VOICE)
     // C 11 / 12·8: arrow-clockwise (Re-voice) or microphone (Generate) on the glass button.
@@ -172,7 +175,11 @@ internal fun StudioBlockVoiceAction(model: RecapModel, state: RecapUiState, row:
         rejected = false
         pending = model.voiceInspector.begin(row.block.id)?.takeIf { it.dir == state.projectDir && it.project == open?.project }
     }, allowed, "voice-block-request", if (revoice) AfIcons.Regular.Redo else AfIcons.Regular.Microphone)
-    val caption = if (rejected) tr(UiText.V3_BLOCK_REVISION_CHANGED) else tr(UiText.V3_ONLY_BLOCK, "n" to row.index + 1)
+    val caption = when {
+        rejected -> tr(UiText.V3_BLOCK_REVISION_CHANGED)
+        row.block.film -> tr(UiText.FILM_MOMENT_NOT_SPOKEN, "n" to row.index + 1)
+        else -> tr(UiText.V3_ONLY_BLOCK, "n" to row.index + 1)
+    }
     if (inline) {
         AfText(caption, muted = true)
         WrapRow { GlassButton(action.label, action.onClick, Modifier.testTag("voice-block-request"), enabled = action.enabled, icon = action.icon) }

@@ -75,8 +75,11 @@ each, each shipped or deleted (DECISIONS › Ship, choice, or delete), released 
 - **Plot from Wikipedia**: done. Find plot under the Story summary takes a film's plot from English Wikipedia,
   searched and picked by the owner, with the source line. Gate passed on its first run: 20/20 right article in
   the top 5, 20/20 plots of 500 characters or more, on Linux ([perf/wiki-gate-linux-2026-12-13.md](perf/wiki-gate-linux-2026-12-13.md)).
-- **Film moments**: a block the owner marks plays the film's own sound with no narration in the render;
-  the live preview marks it.
+- **Film moments**: done. A block the owner marks (🎬 Film moment on its Script card) plays the film's own
+  sound with no narration or caption in the render, with 150 ms fades and the music ducked; the live preview
+  marks it. Gate passed on its first run: the film's sound −0.01 dB from the source with the voices kept and
+  removed, the music −9.1 dB over it, the first and last 20 ms at 8 % of the level, narrated clips unchanged
+  (`FilmMomentFfmpegTest`).
 
 ## Timing work
 
