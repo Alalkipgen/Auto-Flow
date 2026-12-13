@@ -61,6 +61,8 @@ found signed out), and Windows and Android gate runs are still owed.
 
 Owner decision (2026-12-13): six items from checking a reference recap app against Auto Flow, one PR
 each, each shipped or deleted (DECISIONS › Ship, choice, or delete), released once on the owner's go.
+**v1.2.0 is released** (2026-12-13) by `.github/release-tag.txt` → `v1.2.0` ([RELEASE.md](RELEASE.md)), with
+all six items shipped; Voice pace was merged on the owner's decision after its fix round.
 
 - **Clip matcher from the block's own take**: done. A block with a current take gets the clip that take
   needs; the pace counts current takes only, without their lead.
@@ -70,10 +72,10 @@ each, each shipped or deleted (DECISIONS › Ship, choice, or delete), released 
 - **✨ Shorten for Recap**: done. Smart Fit's last step, sized from the measured take, with its own prompt
   and approval; the Dub shorten prompt is versioned word for word beside it. Gate passed 9/10, Written register
   kept 3/3 ([perf/recap-shorten.md](perf/recap-shorten.md)).
-- **Voice pace**: each voice's measured syllables per second sets the script's syllable budgets, the fit
+- **Voice pace**: done. Each voice's measured syllables per second sets the script's syllable budgets, the fit
   chip and lint's Too long for Recap. Gate: run 1 failed on Kore (2 lines); the fix round passed 2/2 measured voices
   (Thiha 1113 → 271 ms, Nilar 518 → 223 ms) with the Gemini voices not measured, Gemini's daily TTS limit
-  ([perf/voice-pace.md](perf/voice-pace.md)). Waiting for the owner's merge or delete.
+  ([perf/voice-pace.md](perf/voice-pace.md)). Merged on the owner's decision (2026-12-13).
 - **Plot from Wikipedia**: done. Find plot under the Story summary takes a film's plot from English Wikipedia,
   searched and picked by the owner, with the source line. Gate passed on its first run: 20/20 right article in
   the top 5, 20/20 plots of 500 characters or more, on Linux ([perf/wiki-gate-linux-2026-12-13.md](perf/wiki-gate-linux-2026-12-13.md)).
