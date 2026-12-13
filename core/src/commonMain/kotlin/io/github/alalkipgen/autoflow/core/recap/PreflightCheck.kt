@@ -52,8 +52,8 @@ object PreflightCheck {
 
         val rows = RecapFit.rows(recap, story, lexicon, fit)
 
-        // 1. Segments with no voice at all
-        val unvoiced = rows.count { it.takeMs == null }
+        // 1. Segments with no voice at all (a film moment has none on purpose)
+        val unvoiced = rows.count { it.takeMs == null && story.blocks.getOrNull(it.segment)?.film != true }
         if (unvoiced > 0) {
             items += Item(
                 "$unvoiced scene${if (unvoiced == 1) "" else "s"} without a voice take — they will play with movie sound only.",

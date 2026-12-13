@@ -76,6 +76,9 @@ object RenderCompiler {
     /** Freeze frame: the clip's own sound fades out over this much before the picture holds. */
     const val FREEZE_FADE_MS = 80L
 
+    /** Film moments: the film's sound fades in and out over this much at each of its clip's edges; the music ramps as long. */
+    const val FILM_FADE_MS = 150L
+
     /** [loudness] = the pass-1 numbers for the graph's loudness target (two-pass); null = one-pass `loudnorm`. */
     fun compile(graph: RenderGraph, env: Env, loudness: LoudnessMeasurement? = null): Compiled {
         invalid(graph, env)?.let { return Compiled.Invalid(it) }
@@ -83,7 +86,9 @@ object RenderCompiler {
         val total = graph.durationMs
         val audio = graph.audio
         val voice = graph.voice
-        val useClipAudio = if (voice != null) voice.clipsVolume > 0 else audio == null || !audio.muteClips
+        val useClipAudio = if (voice != null) voice.clipsVolume > 0 || graph.hasFilm else audio == null || !audio.muteClips
+        // Film moments: each clip's sound gets its own gain (film 1.0, the rest the movie volume) instead of one for all.
+        val perClip = voice != null && graph.hasFilm
         val inputs = mutableListOf<String>()
         val chains = mutableListOf<String>()
         // The sound's own chains (also in [chains]): the loudness measure pass runs them alone, without any picture.
@@ -203,7 +208,8 @@ object RenderCompiler {
             }
             if (useClipAudio) {
                 // A movie clip's sound from the movie's music & effects (voice removal) at the clip's own times.
-                val bed = voice?.clipsSound?.takeIf { fromSource && media != null }?.let { f ->
+                // A film moment always plays the movie's own track (its voices included).
+                val bed = voice?.clipsSound?.takeIf { fromSource && media != null && !clip.film }?.let { f ->
                     input(*(if (clip.trimInMs > 0) arrayOf("-ss", sec(clip.trimInMs)) else emptyArray()), "-t", play, "-i", env.voicePath(f) ?: "")
                 }
                 val audioSource = when {
@@ -217,7 +223,10 @@ object RenderCompiler {
                     val f = minOf(FREEZE_FADE_MS, clip.playMs)
                     "atrim=duration=$play,afade=t=out:st=${sec(clip.playMs - f)}:d=${sec(f)},"
                 } else ""
-                sound += "$audioSource$AUDIO_FORMAT,${fade}apad=whole_dur=$d,atrim=duration=$d,asetpts=PTS-STARTPTS[a$k]".also { chains += it }
+                // Film moments: the clip's own gain, and a film clip fades in and out at its edges (no step at a cut).
+                val level = if (!perClip) "" else ",volume=${gain(if (clip.film) 1.0 else voice!!.clipsVolume)}" +
+                    (if (clip.film) filmFades(clip.durationMs) else "")
+                sound += "$audioSource$AUDIO_FORMAT,${fade}apad=whole_dur=$d,atrim=duration=$d,asetpts=PTS-STARTPTS$level[a$k]".also { chains += it }
             }
         }
         chains += join(graph, "v", "vseq") { x, off -> "xfade=transition=fade:duration=${sec(x)}:offset=$off" }
@@ -274,13 +283,13 @@ object RenderCompiler {
         /** The narrated mix ending in `[aout]`, with [loud] (`,loudnorm…` or nothing) as its last filters. */
         fun narrated(voice: VoiceTrack, loud: String): String {
             // Polished takes are mixed on their own ([vo]) so the music can duck under the voice only.
-            val base = if (useClipAudio) "[aseq]volume=${gain(voice.clipsVolume)}[base]" else "anullsrc=r=48000:cl=stereo:d=${sec(total)},$AUDIO_FORMAT[base]"
+            val base = if (useClipAudio) "[aseq]${if (perClip) "anull" else "volume=${gain(voice.clipsVolume)}"}[base]" else "anullsrc=r=48000:cl=stereo:d=${sec(total)},$AUDIO_FORMAT[base]"
             val polish = if (voice.polish) "," + AudioFilters.voicePolish() else ""
             val delayed = cues.mapIndexed { k, (i, at, spd, trim) -> "[${i}:a]$AUDIO_FORMAT,${lead(trim)}${atempoChain(spd)}$polish,adelay=$at|$at[c$k]".replace(",,", ",") }
             val bed = "anullsrc=r=48000:cl=stereo:d=${sec(total)},$AUDIO_FORMAT[vbed]"
             val vo = "[vbed]" + cues.indices.joinToString("") { "[c$it]" } + "amix=inputs=${cues.size + 1}:duration=first:normalize=0[vo]"
             val music = voice.music?.let { m ->
-                listOf("[$musicInput:a]$AUDIO_FORMAT,${AudioFilters.bgm(total, m.volume)}[bgm]") + AudioFilters.mixWithMusic("vo", "bgm", "vm", m.duck)
+                listOf("[$musicInput:a]$AUDIO_FORMAT,${AudioFilters.bgm(total, m.volume)}${filmDuck(graph, starts)}[bgm]") + AudioFilters.mixWithMusic("vo", "bgm", "vm", m.duck)
             }.orEmpty()
             val narration = if (voice.music != null) "vm" else "vo"
             return (listOf(base) + delayed + bed + vo + music).joinToString(";") +
@@ -291,7 +300,7 @@ object RenderCompiler {
         val lufs = voice?.loudnessLufs
         val finalSound = when {
             voice != null && voice.music == null && lufs == null && !voice.polish -> {
-                val base = if (useClipAudio) "[aseq]volume=${gain(voice.clipsVolume)}[base]" else "anullsrc=r=48000:cl=stereo:d=${sec(total)},$AUDIO_FORMAT[base]"
+                val base = if (useClipAudio) "[aseq]${if (perClip) "anull" else "volume=${gain(voice.clipsVolume)}"}[base]" else "anullsrc=r=48000:cl=stereo:d=${sec(total)},$AUDIO_FORMAT[base]"
                 val delayed = cues.mapIndexed { k, (i, at, spd, trim) -> "[${i}:a]$AUDIO_FORMAT,${lead(trim)}${atempoChain(spd)}adelay=$at|$at[c$k]" }
                 (listOf(base) + delayed).joinToString(";") + ";[base]" + cues.indices.joinToString("") { "[c$it]" } +
                     "amix=inputs=${cues.size + 1}:duration=first:normalize=0,atrim=duration=${sec(total)}[aout]"
@@ -434,6 +443,25 @@ object RenderCompiler {
             "[bb$k]scale=$sw:$sh:force_original_aspect_ratio=increase,crop=$sw:$sh,gblur=sigma=12,scale=$w:$h,setsar=1[bbl$k];" +
             "[bf$k]scale=$w:$h:force_original_aspect_ratio=decrease,setsar=1[bfs$k];" +
             "[bbl$k][bfs$k]overlay=(main_w-overlay_w)/2:(main_h-overlay_h)/2,"
+    }
+
+    /** A film clip's fade in and out over [FILM_FADE_MS] (a third of a short clip at most), after its gain. */
+    private fun filmFades(ms: Long): String {
+        val f = minOf(FILM_FADE_MS, ms / 3)
+        return if (f <= 0) "" else ",afade=t=in:st=0:d=${sec(f)},afade=t=out:st=${sec(ms - f)}:d=${sec(f)}"
+    }
+
+    /**
+     * The background music under film moments: down to `DubDuck.MUSIC_UNDER_VOICE` of its volume over each film clip
+     * (output time from [starts]), ramping over [FILM_FADE_MS] outside it; nothing without film moments.
+     */
+    private fun filmDuck(graph: RenderGraph, starts: List<Long>): String {
+        val spans = graph.clips.indices.filter { graph.clips[it].film }
+            .map { io.github.alalkipgen.autoflow.core.dubbing.DubSpan(starts[it], starts[it] + graph.clips[it].durationMs) }
+        if (spans.isEmpty()) return ""
+        val level = io.github.alalkipgen.autoflow.media.audio.DubMixer.envelope(spans,
+            io.github.alalkipgen.autoflow.core.dubbing.DubDuck.MUSIC_UNDER_VOICE, 1.0, FILM_FADE_MS)
+        return ",volume='$level':eval=frame"
     }
 
     /** A saved volume as `volume=` takes it: 0–4, and 1 (as it is) when it is not a number (a damaged project). */

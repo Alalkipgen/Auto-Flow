@@ -1111,6 +1111,21 @@ class RecapModel(
         return matchClips()
     }
 
+    /**
+     * Block [index] becomes a film moment (or a narrated block again): the film's own sound plays there at full level
+     * with no narration, and the music ducks under it. Its clips stay where they are; other blocks are matched again
+     * around them when the story names beats.
+     */
+    fun setBlockFilm(index: Int, film: Boolean): Boolean {
+        if (_state.value.busy) return false
+        val story = currentStory() ?: return false
+        val block = story.blocks.getOrNull(index) ?: return false
+        if (block.film == film) return true
+        if (!saveStory(story.copy(blocks = story.blocks.mapIndexed { i, b -> if (i == index) b.copy(film = film) else b }))) return false
+        if (story.blocks.none { it.beatIds.isNotEmpty() }) return true
+        return matchClips()
+    }
+
     /** Stops ✨ Write script; nothing changes. */
     internal fun cancelScriptRun(id: String?) {
         val state = _state.value
@@ -1334,6 +1349,7 @@ class RecapModel(
         val recap = session.projectAt(dir)?.recap ?: return false
         val story = storyOf(dir, recap) ?: return false
         val block = story.blocks.firstOrNull { it.id == blockId } ?: return true
+        if (block.film) return true
         val lexicon = pronunciation
         if (SpokenText.of(block, lexicon).isEmpty()) return true
         return recap.takeFor(blockId)?.let {
@@ -1432,7 +1448,7 @@ class RecapModel(
         if (_state.value.busy || _state.value.recording != null) return null
         val lexicon = pronunciation
         val todo = story!!.blocks.withIndex().filter { (_, b) ->
-            SpokenText.of(b, lexicon).isNotEmpty() && recap.takeFor(b.id).let {
+            !b.film && SpokenText.of(b, lexicon).isNotEmpty() && recap.takeFor(b.id).let {
                 it == null || SpokenText.isStale(it, b, lexicon) ||
                     (includeDifferentVoice && it.voiceStatus(recap.voiceLock) in setOf(TakeVoiceStatus.DIFFERENT, TakeVoiceStatus.UNKNOWN))
             }
@@ -1589,6 +1605,7 @@ class RecapModel(
         val story = currentStory()
         RecapRulesV2.canVoice(recap, story).blockers.firstOrNull()?.let { sayNotice(it.notice()); return null }
         val block = story!!.blocks.getOrNull(index) ?: run { sayNotice(UiNotice(UiText.SCENE_NOT_IN_SCRIPT, "n" to index + 1)); return null }
+        if (block.film) { sayNotice(UiNotice(UiText.FILM_MOMENT_NOT_SPOKEN, "n" to index + 1)); return null }
         val spoken = SpokenText.of(block, pronunciation)
         if (spoken.isEmpty()) { sayNotice(UiNotice(UiText.SCENE_NO_NARRATION, "n" to index + 1)); return null }
         return VoiceTarget(open.dir, open.project.id, block.id, spoken, RecapRules.textHash(spoken), recap.audio.trimSilence)

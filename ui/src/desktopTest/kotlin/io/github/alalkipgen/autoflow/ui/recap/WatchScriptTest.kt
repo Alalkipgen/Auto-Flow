@@ -256,4 +256,38 @@ class WatchScriptTest {
         assertEquals(io.github.alalkipgen.autoflow.core.watch.ClipMatcher.DEFAULT_PACE,
             WatchScript.pace(RecapV2(takes = listOf(take("a", "aaaaaaaaaaa1", 2_000, current = false))), story), "only stale takes: the default")
     }
+
+    /** A film moment keeps the film the owner chose, and the other blocks' clips are placed around it. */
+    @Test fun aFilmMomentKeepsItsClipsAndNoOtherBlockIsPlacedOverThem() {
+        val beats = listOf(beat(1, 0, 20_000))
+        val film = RecapBlock("f", listOf(RecapClip(1_000, 5_000)), textMy = "", beatIds = listOf(beats[0].id), film = true)
+        val narrated = RecapBlock("n", listOf(RecapClip(0, 1_000)), textMy = "ကာ".repeat(32), beatIds = listOf(beats[0].id))
+        val m = WatchScript.match(listOf(film, narrated), beats, emptyList(), movie.durationMs, 4.0)
+        assertEquals(film, m.blocks[0], "the film moment is unchanged")
+        val clip = m.blocks[1].clips.single()
+        assertTrue(clip.inMs >= 5_000 || clip.outMs <= 1_000, "the narrated block is not placed over the film moment: $clip")
+        // Unmarked, the same block is matched again like any other.
+        val again = WatchScript.match(listOf(film.copy(film = false, textMy = "ကာ".repeat(16)), narrated), beats, emptyList(), movie.durationMs, 4.0)
+        assertEquals(0L, again.blocks[0].clips.single().inMs)
+    }
+
+    @Test fun aMarkedFilmMomentKeepsItsFilmAndNeedsNoVoice() = runTest {
+        open(listOf(beat(1, 0, 12_000), beat(2, 10_000, 25_000)))
+        session.open!!.let { o -> current.set(o.copy(project = o.project.copy(recap = o.project.recap!!.copy(
+            scenes = listOf(io.github.alalkipgen.autoflow.core.recap.RecapScene(0, 12_300), io.github.alalkipgen.autoflow.core.recap.RecapScene(12_300, 30_000)))))) }
+        val m = model(Gemini("""{"title":"T","summaryMy":"ဇာတ်လမ်း","anchors":[],"skip":[]}""").apply { tail = "ကာ".repeat(47) }, this)
+        m.writeScript()!!.join()
+        fun blocks() = m.state.value.story!!.blocks
+        val before = blocks().map { it.clips }
+        assertTrue(m.setBlockFilm(1, true))
+        assertEquals(listOf(false, true), blocks().map { it.film })
+        assertEquals(before, blocks().map { it.clips }, "a film moment keeps its film; the other block is matched around it")
+        assertFalse(recap.storyApproved)
+        // A Speak all job item for it is done at once; the narrated block still needs its voice.
+        assertTrue(m.isJobItemDone(dir, blocks()[1].id))
+        assertFalse(m.isJobItemDone(dir, blocks()[0].id))
+        assertTrue(m.setBlockFilm(1, false))
+        assertEquals(listOf(false, false), blocks().map { it.film })
+        assertFalse(m.isJobItemDone(dir, blocks()[1].id))
+    }
 }

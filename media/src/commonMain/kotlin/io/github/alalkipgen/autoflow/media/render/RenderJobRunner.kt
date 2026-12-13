@@ -66,7 +66,7 @@ class RenderJobRunner(
     /** Probes the clips (for sound) and the sources, reads the font factors and compiles [graph]. */
     private suspend fun prepare(job: RenderJob, graph: RenderGraph, assPath: String, outputPath: String): Prepared {
         val abs = { p: String -> if (isAbsolute(p)) p else joinPath(job.workDir, p) }
-        val clipSound = graph.voice?.let { it.clipsVolume > 0 } ?: (graph.audio == null || !graph.audio.muteClips)
+        val clipSound = graph.voice?.let { it.clipsVolume > 0 || graph.hasFilm } ?: (graph.audio == null || !graph.audio.muteClips)
         val media = mutableMapOf<ArtifactId, RenderCompiler.ClipMedia>()
         for (id in graph.clips.mapNotNull { it.artifact }.distinct()) {
             val path = job.files[id.value]?.let(abs) ?: continue

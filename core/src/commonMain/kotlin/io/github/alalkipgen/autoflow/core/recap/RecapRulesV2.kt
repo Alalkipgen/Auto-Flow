@@ -50,7 +50,8 @@ object RecapRulesV2 {
     fun canApproveScript(recap: RecapV2, story: RecapStory?): Gate = when {
         story == null -> Gate(listOf(Blocker.NO_SCRIPT))
         !isCurrent(recap, story) -> Gate(listOf(Blocker.SCRIPT_OUTDATED))
-        story.blocks.any { it.textMy.isBlank() } -> Gate(listOf(Blocker.BLANK_SEGMENT))
+        // A film moment needs no text: it is never spoken.
+        story.blocks.any { it.textMy.isBlank() && !it.film } -> Gate(listOf(Blocker.BLANK_SEGMENT))
         else -> Gate.ALLOWED
     }
 
@@ -75,12 +76,13 @@ object RecapRulesV2 {
 
     /**
      * The take that plays for [block]: the chosen one, else the newest — when it speaks the block's current text
-     * ([SpokenText]); a stale take plays as "no voice" until it is spoken again (as in v1).
+     * ([SpokenText]); a stale take plays as "no voice" until it is spoken again (as in v1). A film moment plays no
+     * take (its takes are kept and come back when it is unmarked).
      */
     fun currentTake(recap: RecapV2, block: RecapBlock, lexicon: Lexicon = Lexicon.EMPTY): BlockTake? =
-        recap.takeFor(block.id)?.takeUnless { SpokenText.isStale(it, block, lexicon) }
+        if (block.film) null else recap.takeFor(block.id)?.takeUnless { SpokenText.isStale(it, block, lexicon) }
 
-    /** The block has a take, but it was made for another text (⚠ Stale). */
+    /** The block has a take, but it was made for another text (⚠ Stale); never a film moment, which is not spoken. */
     fun isStale(recap: RecapV2, block: RecapBlock, lexicon: Lexicon = Lexicon.EMPTY): Boolean =
-        recap.takeFor(block.id)?.let { SpokenText.isStale(it, block, lexicon) } == true
+        !block.film && recap.takeFor(block.id)?.let { SpokenText.isStale(it, block, lexicon) } == true
 }

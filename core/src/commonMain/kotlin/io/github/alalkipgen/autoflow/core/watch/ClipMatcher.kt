@@ -85,11 +85,15 @@ object ClipMatcher {
     fun allowed(needMs: Long, measured: Boolean = false): LongRange =
         (if (measured) needMs else ceil(needMs * (1 - TOLERANCE)).toLong())..floor(needMs * (1 + TOLERANCE)).toLong()
 
-    /** [inputs] in story order → one answer each, in the same order. [cuts] = shot cuts (ms) from scene detection. */
-    fun match(inputs: List<MatchInput>, beats: List<Beat>, cuts: List<Long>, durationMs: Long, pace: Double): List<ClipMatch> {
+    /**
+     * [inputs] in story order → one answer each, in the same order. [cuts] = shot cuts (ms) from scene detection;
+     * [reserved] = film already taken by blocks that keep their clips (film moments), which no input is placed over.
+     */
+    fun match(inputs: List<MatchInput>, beats: List<Beat>, cuts: List<Long>, durationMs: Long, pace: Double,
+        reserved: List<LongRange> = emptyList()): List<ClipMatch> {
         val byId = beats.associateBy { it.id }
         val sortedCuts = cuts.filter { it in 0..durationMs }.distinct().sorted()
-        val used = mutableListOf<LongRange>()
+        val used = reserved.toMutableList()
         return inputs.map { input ->
             val take = input.takeMs?.takeIf { it > 0 }
             val measured = take != null

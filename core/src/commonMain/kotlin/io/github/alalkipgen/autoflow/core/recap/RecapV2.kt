@@ -77,6 +77,13 @@ data class RecapBlock(
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
     val repeat: Boolean = false,
+    /**
+     * Film moment, marked by the owner (never by the model): the block plays the film's own sound with no narration.
+     * Its text is kept but neither spoken nor captioned; unmarking brings it back. Never written while false.
+     */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val film: Boolean = false,
 ) {
     val durationMs: Long get() = clips.sumOf { it.durationMs }
 }

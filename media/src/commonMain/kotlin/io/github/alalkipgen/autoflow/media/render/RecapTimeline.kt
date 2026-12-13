@@ -13,6 +13,8 @@ data class RecapTimelineClip(
     val movieDurationMs: Long,
     /** Freeze frame: only this much of the movie plays, then its last frame holds (null = the whole interval plays). */
     val sourceDurationMs: Long? = null,
+    /** A film moment's interval: the render plays the film's own sound here; the preview marks it (🎬 Film moment). */
+    val film: Boolean = false,
 ) {
     val key: String get() = "$blockId:$clipOrdinal"
     val durationMs: Long get() = outputToMs - outputFromMs

@@ -46,9 +46,10 @@ The movie itself is never uploaded unless the user turns on Watch the video.
   not unknown.
 - **Story** (`rs` artifact; every change writes a new one and clears `storyApproved`):
   `{ "schemaVersion": 2, "source": "gemini" | "manual" | "quick", "style", "register",
-  "blocks": [ { "id", "clips": [ { "inMs", "outMs" } ], "textMy", "speakMy" } ] }`. A block plays its
+  "blocks": [ { "id", "clips": [ { "inMs", "outMs" } ], "textMy", "speakMy", "film" } ] }`. A block plays its
   clips in order (each ≥ 0.5 s, inside the movie); `speakMy` is the optional speak-as text — captions
-  always show `textMy`. A story is outdated only when a clip lies outside the current movie.
+  always show `textMy`; `film` (only written when true) marks a film moment. A story is outdated only when
+  a clip lies outside the current movie.
 - **Takes** are history: a new take is appended and `chosenTakes` points at it. A take is **Stale**
   when `spokenHash` ≠ SHA-256 (12 hex) of the speech text (speak-as or text, after Pronunciation and
   numbers), **Different voice** when its provider, model or voice differs from `voiceLock`.
@@ -99,7 +100,19 @@ The movie itself is never uploaded unless the user turns on Watch the video.
   trimmed, and clips added.
 - **Story memory:** cast facts on the project's characters; confirmed facts go into prompts as locked
   context, suggested ones as hints.
-- **Approve story** needs a current story with no blank text.
+- **Approve story** needs a current story with no blank text (a film moment may be blank).
+- **🎬 Film moment** (a switch on the block's Script card, with ⓘ): the owner marks a block whose film should
+  be heard as it is; the model never marks one. Its text is kept but neither spoken nor captioned (dimmed on
+  the card; unmarking brings it back, with its takes). In the render its clips play the film's own track at
+  gain 1.0 — also with Remove the movie's voices on — fading in and out over 150 ms at each clip's edges,
+  while the narrated clips keep the movie volume (even 0) and the music goes down to the duck level (0.35 of
+  its volume) over the film moment, ramping 150 ms outside it. Speak and Speak all skip it, Smart Fit takes
+  its clip as it is, lint and Pre-flight's "no voice" leave it out, and matching clips keeps its clips and
+  places no other block over its film. The live preview stays narration and music (DECISIONS › Live preview), with a
+  "🎬 Film moment" marker while one plays, from the same timeline. A story without film moments renders
+  exactly as before. Gate: `FilmMomentFfmpegTest` (the film's sound within 1 dB of the source with the
+  movie's voices removed or kept, the music ≥ 6 dB lower over it, the first and last 20 ms following the
+  fade, narrated clips unchanged).
 
 ## Watch the video
 
@@ -136,7 +149,7 @@ outline → script → clip matcher → Smart Fit. Nothing after the ledger runs
   lock. A busy model (429 / 5xx after retries) pauses the job ("<model> is busy · Resume"); an
   unknown model fails it. The app never changes model or voice by itself. Change voice… lists the
   takes that would become Different voice and offers to re-speak them or keep them.
-- **Speak all** is one resumable job; a block with a current take counts as done. It goes at the voice
+- **Speak all** is one resumable job; a block with a current take, or a film moment, counts as done. It goes at the voice
   lock's pace: an Edge lock at `tts.edge.rpm` (20 a minute), a Gemini lock at 3 a minute.
 - Polish trims long pauses from an existing take (`POLISHED` take).
 

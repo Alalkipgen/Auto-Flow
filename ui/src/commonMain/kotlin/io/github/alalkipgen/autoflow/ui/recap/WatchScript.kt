@@ -77,16 +77,18 @@ internal object WatchScript {
     /**
      * Every block that names beats gets the one film range [ClipMatcher] chose for the clip it needs (its lead, its voice
      * and the pause after it): the voice of its own current take in [recap] when it has one, else its syllables at [pace].
-     * A block the matcher finds no room for (or without beats) keeps its clips. [cuts] = the scene detection's cuts.
+     * A block the matcher finds no room for (or without beats) keeps its clips, and so does a film moment: the owner chose
+     * its film, and no other block is placed over it. [cuts] = the scene detection's cuts.
      */
     fun match(blocks: List<RecapBlock>, beats: List<io.github.alalkipgen.autoflow.core.watch.Beat>, cuts: List<Long>, durationMs: Long,
         pace: Double, recap: RecapV2? = null, lexicon: Lexicon = Lexicon.EMPTY): Matched {
-        val inputs = blocks.filter { it.beatIds.isNotEmpty() }.map {
+        val inputs = blocks.filter { it.beatIds.isNotEmpty() && !it.film }.map {
             io.github.alalkipgen.autoflow.core.watch.MatchInput(it.id, it.beatIds, AudioCheck.syllables(SpokenText.of(it, lexicon)), it.repeat,
                 takeMs = recap?.let { r -> RecapRulesV2.currentTake(r, it, lexicon) }?.spokenMs,
                 padMs = RecapFit.needMs(0, recap?.blockLead(it.id) ?: RecapFit.LEAD_MS))
         }
-        val matches = io.github.alalkipgen.autoflow.core.watch.ClipMatcher.match(inputs, beats, cuts, durationMs, pace).associateBy { it.blockId }
+        val film = blocks.filter { it.film }.flatMap { b -> b.clips.map { it.inMs until it.outMs } }
+        val matches = io.github.alalkipgen.autoflow.core.watch.ClipMatcher.match(inputs, beats, cuts, durationMs, pace, film).associateBy { it.blockId }
         val out = blocks.map { b ->
             val m = matches[b.id]
             val a = m?.inMs

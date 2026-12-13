@@ -33,9 +33,15 @@ internal fun BlockScriptCard(model: RecapModel, state: RecapUiState, block: Reca
         if (state.isStale(index)) StatusChip(StudioStatus.SCRIPT_CHANGED)
         Box(Modifier.fillMaxWidth().clip(GlassShapes.MenuRow).background(GlassColors.OptionFill)
             .border(1.dp, GlassColors.OptionBorder, GlassShapes.MenuRow).padding(12.dp)) {
-            AfText(block.textMy.ifBlank { tr(UiText.EMPTY_SCRIPT_EDIT) }, Modifier.testTag("block-script-text"), type = GlassSectionType)
+            // A film moment's text is kept but never spoken or captioned: dimmed until it is unmarked.
+            AfText(block.textMy.ifBlank { tr(UiText.EMPTY_SCRIPT_EDIT) }, Modifier.testTag("block-script-text"), type = GlassSectionType,
+                muted = block.film)
         }
-        GlassFact(AfIcons.Regular.Volume, tr(UiText.V3_SPEAK_AS, "text" to SpokenText.of(block, state.lexicon)), colour = AutoFlowColors.Muted)
+        if (block.film) GlassFact(AfIcons.Regular.Film, tr(UiText.FILM_MOMENT_FACT), Modifier.testTag("block-film-fact"), colour = AutoFlowColors.Muted)
+        else GlassFact(AfIcons.Regular.Volume, tr(UiText.V3_SPEAK_AS, "text" to SpokenText.of(block, state.lexicon)), colour = AutoFlowColors.Muted)
+        // 🎬 Film moment: the film's own sound plays here at full level, with no narration (the music goes down under it).
+        GlassSwitchRow(My.breakSyllables(tr(UiText.FILM_MOMENT)), block.film, { model.setBlockFilm(index, it) }, Modifier.testTag("block-film-moment"),
+            enabled = idle, info = { GlassInfoButton(tr(UiText.FILM_MOMENT), Modifier.testTag("block-film-info")) { InfoParagraph(tr(UiText.FILM_MOMENT_INFO)) } })
     }
     val draft = edit.draft?.takeIf { it.block.id == block.id && !edit.editingClips } ?: return
     key(draft.token) {
