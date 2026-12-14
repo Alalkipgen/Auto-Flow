@@ -143,6 +143,20 @@ retries a lost connection as well as a timeout or 5xx; Watch keeps its `files.ge
 as the check that the video is still there; the dub card's Gemini voice rate is the published price,
 not measured again live (the cost bench's dub used the free Edge voices).
 
+## Config only VM work
+
+Heavy stages on a Linux VM from Config only packages ([specs/vm-work.md](specs/vm-work.md)). In order:
+
+1. Phone baseline check (the owner's phone, no code): open.
+2. Open package over project: open.
+3. Package from any step: open.
+4. Sound in package: open.
+5. VM run: open.
+6. VM render: open.
+7. Translate with a chat app: open.
+
+Decided later: On-device translate gate, then One-trip dub.
+
 ## Open owner decisions
 
 Each has a default in force until the owner decides.

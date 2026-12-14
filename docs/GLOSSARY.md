@@ -178,6 +178,8 @@ feature gets its name here first.
 
 | Name | What it does (one line) | Code (main file or class) |
 |---|---|---|
+| Translate with a chat app | Lines out as `.srt` for a chat app, the Burmese back into the same lines (planned) | `docs/specs/vm-work.md` |
+| On-device translate | A translation model run on the device, for One-trip dub on a VM (planned, gated) | `docs/specs/vm-work.md` |
 | Capability router | The one place that picks who answers each kind of AI work | `CapabilityRouter` |
 | Model config | Model names, candidates, limits and costs in `config/models.json`, never in code | `ModelConfig` |
 | Model fallback | A text model that fails or is retired falls to the next candidate; voices never change silently | `GeminiTextProvider` |
@@ -249,6 +251,13 @@ feature gets its name here first.
 | Android AI jobs | AI batches as WorkManager work that survives process death | `AiWorker` |
 | Render package | One project with only what its render needs, to render it on another device | `RenderPackage` |
 | Config only | A render package without the big videos; opening it asks for them and checks each by size and length | `ConfigOnly` |
+| Two-trip dub | The VM transcribes, the phone translates and approves, the VM speaks and renders (planned) | `docs/specs/vm-work.md` |
+| One-trip dub | One unattended VM run from transcribe to render, after On-device translate passes (planned) | `docs/specs/vm-work.md` |
+| Open package over project | A package of an existing project replaces it (with a backup) or opens as a copy (planned) | `docs/specs/vm-work.md` |
+| Package from any step | Package for VM from every tool step, with the next stage to run (planned) | `docs/specs/vm-work.md` |
+| Sound in package | The left-out video's sound, aligned to the video and kept small, inside a package (planned) | `docs/specs/vm-work.md` |
+| VM run | `AutoFlow --run`: a package's next stages headless with the phone's jobs and rules (planned) | `docs/specs/vm-work.md` |
+| VM render | The VM downloads the video, checks it is the same and renders (planned) | `docs/specs/vm-work.md` |
 | Artifact store | Every artifact by content hash with a sidecar `.meta.json` | `ArtifactStore` |
 | Project storage and backup | Where projects live on each platform, and backup / restore as a zip | `ProjectBackup`, `AppDirs` |
 | Locked saves | A save based on an older version is refused, not merged | `CoreResult` |
