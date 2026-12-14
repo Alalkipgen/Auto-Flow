@@ -81,6 +81,19 @@ object ConfigOnly {
     fun missing(plan: RenderPlan?, dir: String, fs: FileSystem): List<LeftOutVideo> =
         plan?.leftOut.orEmpty().filter { !fs.exists(joinPath(dir, it.path)) }
 
+    /** The [wanted] videos the project at [dir] does not hold already (the same path and size). */
+    fun notHeld(wanted: List<LeftOutVideo>, dir: String, fs: FileSystem): List<LeftOutVideo> =
+        wanted.filter { w -> runCatching { fs.size(joinPath(dir, w.path)) }.getOrNull() != w.sizeBytes }
+
+    /**
+     * True when [project] was saved after the package was made ([RenderPlan.packedFrom]), or the package does not say
+     * when: replacing it would lose work, so Open as copy is the default.
+     */
+    fun changed(project: Project, plan: RenderPlan?): Boolean {
+        val packed = plan?.packedFrom?.takeIf { it.projectId == project.id }?.updatedAt ?: return true
+        return project.updatedAt > packed
+    }
+
     sealed interface Match {
         /** Each wanted video and the chosen file that is it. */
         data class Ok(val files: List<Pair<LeftOutVideo, String>>) : Match

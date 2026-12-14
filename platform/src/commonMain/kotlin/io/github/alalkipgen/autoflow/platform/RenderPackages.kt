@@ -23,6 +23,12 @@ interface RenderPackages {
     /** The file [name] (`render.json`) of the package's project, read without unpacking; `Ok(null)` when it has none. */
     suspend fun read(zipPath: String, name: String): PlatformResult<ByteArray?> = PlatformResult.Unsupported("Reading a package is not available here")
 
+    /**
+     * Open package over project: puts the package's one project over the project folder [targetDir] (keeps its
+     * `project.json` as `project.json.bak`, its videos and artifacts; nothing is deleted). A damaged package changes nothing.
+     */
+    suspend fun unpackOver(zipPath: String, targetDir: String): PlatformResult<Unit> = PlatformResult.Unsupported("Replacing a project is not available here")
+
     /** Puts the package's project into [destDir]; an existing folder is never replaced (`Name (restored).autoflow`). */
     suspend fun unpack(zipPath: String, destDir: String): PlatformResult<List<RestoredProject>>
 }

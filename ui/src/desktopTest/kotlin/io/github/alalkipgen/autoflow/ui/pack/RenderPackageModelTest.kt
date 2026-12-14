@@ -190,6 +190,55 @@ class RenderPackageModelTest {
             "the Library's own TV stays; only AI is added")
     }
 
+    private suspend fun packed(configOnly: Boolean): String {
+        val model = model()
+        model.pack(RenderPlan(mode = Mode.SUBTITLES), configOnly)
+        val s = withTimeout(60_000) { model.state.first { it.dir == dir && !it.busy } }
+        assertTrue(s.ok, s.notice?.text(UiLanguage.ENGLISH))
+        return assertNotNull(s.zip)
+    }
+
+    private fun projectFolders() = File("$root/projects").list()!!.filter { it.endsWith(".autoflow") }.sorted()
+
+    /** One package opened twice leaves one project and one video: Replace, and the video it holds is not asked for. */
+    @Test
+    fun aPackageOpenedTwiceOverItsProjectLeavesOneProjectAndOneVideo() = runBlocking {
+        val opened = open()
+        index.record(dir, opened.project)
+        val zip = packed(configOnly = true)
+        val dash = DashboardModel(fs, store, index, settings, FakePicker(folder = "$root/projects", files = listOf(zip)), current,
+            packages = JvmRenderPackages())
+        repeat(2) {
+            assertFalse(dash.openPackage())
+            val over = assertNotNull(dash.packageOver.value)
+            assertEquals(dir, over.target)
+            assertFalse(over.changed, "the project is as it was packed")
+            assertTrue(dash.replaceWithPackage(), dash.state.value.message)
+            assertNull(dash.packageVideos.value, "the project holds the left-out video")
+            assertEquals(UiText.PACKAGE_REPLACED, dash.state.value.notice?.key)
+        }
+        assertEquals(listOf("Film.autoflow"), projectFolders())
+        assertEquals(listOf("movie.mp4"), File("$dir/source").list()!!.toList())
+        assertEquals(opened.project.id, current.state.value?.project?.id)
+        assertTrue(File("$dir/project.json.bak").isFile)
+    }
+
+    /** A project saved after packing is a conflict: the dialog says so, and Open as copy keeps both. */
+    @Test
+    fun aProjectChangedAfterPackingOpensAsACopy() = runBlocking {
+        val opened = open()
+        index.record(dir, opened.project)
+        val zip = packed(configOnly = false)
+        store.update(dir) { it.copy(name = "Edited") }
+        val dash = DashboardModel(fs, store, index, settings, FakePicker(folder = "$root/projects", files = listOf(zip)), current,
+            packages = JvmRenderPackages())
+        assertFalse(dash.openPackage())
+        assertTrue(assertNotNull(dash.packageOver.value).changed)
+        assertTrue(dash.openPackageAsCopy(), dash.state.value.message)
+        assertEquals(listOf("Film (restored).autoflow", "Film.autoflow"), projectFolders())
+        assertEquals("Edited", (store.open(dir) as CoreResult.Ok).value.name, "the project here is untouched")
+    }
+
     @Test
     fun aPackagedFontIsUsedBeforeTheSettingsFonts() {
         open()

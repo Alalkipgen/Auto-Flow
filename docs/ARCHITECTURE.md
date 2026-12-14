@@ -308,6 +308,14 @@ all are found. A different file says which size and length it expected. `--sourc
 `AutoFlow --render` (Music Video: the folder with the shots' videos); without it, or with another
 video, it stops with the same message and exit code 2.
 
+**Open package over project.** `render.json` records `packedFrom` (project id and `updatedAt`). When
+the package's project is already listed, Open package asks: Replace or Open as copy. Replace unpacks
+next to the project, keeps its `project.json` as `project.json.bak` (until the next save), keeps its
+`source/` and artifacts, moves the package's other files in and writes `project.json` last; nothing
+is deleted, and a running job of that project refuses it. Only left-out videos the project does not
+hold (same path and size) are asked for. A project saved after packing makes Open as copy the main
+button. A headless render of a project saved after its `render.json` uses the project's own doc.
+
 Exit codes: 0 done (the file is printed as `OUTPUT <path>`), 1 the render failed (`FAILED …`), 2 bad
 arguments or not a package. It needs only ffmpeg and no key; it uses its own app folder. The Linux
 build with its own Java runtime is the `autoflow-linux-x64-<sha>` artifact of the `desktop-smoke`
