@@ -27,7 +27,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import io.github.alalkipgen.autoflow.core.io.joinPath
+import io.github.alalkipgen.autoflow.core.model.CoreJson
+import io.github.alalkipgen.autoflow.core.store.ProjectStore
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.time.Clock
+import kotlin.time.Instant
 
 /** How a headless render of a package ended. */
 sealed interface PackageRenderResult {
@@ -57,7 +63,8 @@ class PackageRenderer(
 
     /** [quality] overrides the package's (Movie Recap / Music Video); [onProgress] gets 0–1 while it runs. */
     suspend fun render(dir: String, quality: Quality? = null, onProgress: (Double) -> Unit = {}): PackageRenderResult {
-        val plan = RenderPlan.read(fs, dir)
+        // Read before opening: the project it holds now, not a save the opening makes.
+        val plan = RenderPlan.read(fs, dir)?.let { fresh(it, savedAt(dir)) }
         plan?.let { p -> library?.let { RenderPlan.mergeLexicon(it, p.lexicon) } }
         if (!dashboard.open(dir)) return fail(dashboard.state.value.notice, dashboard.state.value.message ?: "Cannot open the project in $dir.")
         val project = session.open?.project ?: return PackageRenderResult.Failed("Cannot open the project in $dir.")
@@ -111,9 +118,14 @@ class PackageRenderer(
         return ended(end)
     }
 
-    /** The document the export showed (in the package), else the project's current version. */
+    /** The document the export showed (in the package, unless the project changed since: [fresh]), else the project's current version. */
     private fun doc(dir: String, plan: RenderPlan?): SubtitleDoc? =
         plan?.doc ?: session.open?.project?.subtitles?.current?.let { versions.read(dir, it) }
+
+    private fun savedAt(dir: String): Instant? = runCatching {
+        CoreJson.parseToJsonElement(fs.read(joinPath(dir, ProjectStore.PROJECT_FILE)).decodeToString())
+            .jsonObject["updatedAt"]?.jsonPrimitive?.content?.let(Instant::parse)
+    }.getOrNull()
 
     private fun ended(state: RenderState): PackageRenderResult = when (state) {
         is RenderState.Done -> PackageRenderResult.Done(state.output)
@@ -128,6 +140,16 @@ class PackageRenderer(
         const val PROGRESS_MS = 500L
         const val TAIL_LINES = 6
     }
+}
+
+/**
+ * [plan] without its doc and doc version when the project was saved after the package was made ([savedAt] later than
+ * [RenderPlan.packedFrom]): a VM run or an edit changed the lines, so the project's current version renders. A plan
+ * without [RenderPlan.packedFrom] (older apps) or a project whose save time cannot be read keeps its doc.
+ */
+internal fun fresh(plan: RenderPlan, savedAt: Instant?): RenderPlan {
+    val packed = plan.packedFrom?.updatedAt ?: return plan
+    return if (savedAt != null && savedAt > packed) plan.copy(doc = null, docVersion = null) else plan
 }
 
 private inline fun <reified T : Enum<T>> enumOrNull(name: String): T? = enumValues<T>().firstOrNull { it.name == name }

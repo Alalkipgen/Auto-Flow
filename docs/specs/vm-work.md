@@ -33,8 +33,9 @@ in [DECISIONS.md](../DECISIONS.md#jobs-and-rendering). Facts below were checked 
    `packages/`, every `.cache/` and the left-out videos.
 7. Opening a package never replaces a project: `ProjectZip` lands it as `Name (restored)` with the same
    project id, and `ConfigOnly.copyIn` copies the video into each copy.
-8. `PackageRenderer.doc()` prefers the doc in `render.json`, so a project changed after packing can
-   render its old doc.
+8. `PackageRenderer.doc()` prefers the doc in `render.json`, so a project changed after packing could
+   render its old doc. Fixed: `render.json` records `packedFrom`, and a project saved after it renders
+   its own doc.
 9. Only Dubbing has hard step locks. Script, Voice, Style and Export close on unsaved changes and on
    `DubRules`; `TOO_LONG` and the unsaved lock are never bypassed. Voice stays closed until the script
    is approved, so a voice chosen ahead must come from the package dialog.
