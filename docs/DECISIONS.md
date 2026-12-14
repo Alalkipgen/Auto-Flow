@@ -391,6 +391,15 @@ A change to a decision is a new line here, in the same pull request as the code.
   off mid-step goes on from that step when its project is opened. Gate: an API 31 emulator with the screen
   off finishes five steps in a row (`android-emulator`). (2026-12-11)
 
+- **Config only VM work.** A Linux VM runs only heavy, unattended stages the app already has (transcribe,
+  speak, render) from Config only packages; the phone stays where the owner translates, reviews and
+  approves ([specs/vm-work.md](specs/vm-work.md)). Two-trip dub is the default; One-trip dub waits for
+  On-device translate. The VM is x64 Linux (the `.deb`), with 8 GB of memory when it runs My voice. The
+  owner copies his My voice clip to the VM himself; a package never carries it. "Approve without review"
+  exists only in One-trip dub, off by default and chosen per package. No "No Block" mode: `TOO_LONG` and
+  the unsaved lock are never bypassed. The VM renders whenever it can download the video (the recorded
+  link, a pasted link or the owner's file); otherwise the phone renders. (2026-12-14)
+
 ## On-device engines
 
 - **sherpa-onnx 2.0.1.** The on-device engine (Apache-2.0) for speech, OCR runtime and separation on
