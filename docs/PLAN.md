@@ -151,7 +151,8 @@ Heavy stages on a Linux VM from Config only packages ([specs/vm-work.md](specs/v
 2. Open package over project: done. Packages record `packedFrom`; a listed project asks Replace or Open
    as copy (copy is the main button when it changed since); Replace keeps `project.json.bak`, the video
    and artifacts; a project saved after packing renders its own doc.
-3. Package from any step: open.
+3. Package from any step: in progress. Done: Package for VM in the Dubbing step bar on every step, naming
+   where the VM starts (`run` in `render.json`: `TRANSCRIBE`, `SPEAK` or `RENDER`). Open: `.ts` originals.
 4. Sound in package: open.
 5. VM run: open.
 6. VM render: open.

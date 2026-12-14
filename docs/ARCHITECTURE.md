@@ -316,6 +316,11 @@ is deleted, and a running job of that project refuses it. Only left-out videos t
 hold (same path and size) are asked for. A project saved after packing makes Open as copy the main
 button. A headless render of a project saved after its `render.json` uses the project's own doc.
 
+**Package for VM** (every Dubbing step, in the step bar) makes a Config only package whose
+`render.json` `run` names where a VM run starts (`VmStage.next` in `:core`): `TRANSCRIBE` while there
+are no lines, `SPEAK` once the script is approved and a line has no current take, `RENDER` when every
+line has one, none while lines wait for translation or approval.
+
 Exit codes: 0 done (the file is printed as `OUTPUT <path>`), 1 the render failed (`FAILED …`), 2 bad
 arguments or not a package. It needs only ffmpeg and no key; it uses its own app folder. The Linux
 build with its own Java runtime is the `autoflow-linux-x64-<sha>` artifact of the `desktop-smoke`

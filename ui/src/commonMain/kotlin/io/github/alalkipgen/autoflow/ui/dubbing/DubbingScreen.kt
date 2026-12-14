@@ -122,6 +122,9 @@ fun DubbingScreen(script: DubScriptModel, subtitles: SubtitlesModel, session: Pr
                     else -> false
                 }
                 if (embedded && subtitlesEditor) SubtitleUndoRedo(editor, translate.takeIf { shown == DubStep.TRANSLATE })
+                // Package for VM on every step: where the VM run starts follows the project's state.
+                if (open?.project?.subtitles?.video != null)
+                    io.github.alalkipgen.autoflow.ui.pack.PackageForVmButton({ dubPlan(export, open, doc) }, { script.limitMs(open) }, doc)
             })
         if (quick != null) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), contentAlignment = Alignment.TopCenter) {
             io.github.alalkipgen.autoflow.ui.quick.QuickRunBanner(quick, open, Modifier.widthIn(max = 900.dp))
