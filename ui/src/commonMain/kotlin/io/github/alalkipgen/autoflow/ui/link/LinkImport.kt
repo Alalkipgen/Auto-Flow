@@ -50,8 +50,9 @@ class LinkImport(
         data class Failed(val reason: LinkFailure, val detail: String = "") : Fetched
     }
 
-    suspend fun look(text: String): Look {
-        val target = LinkUrls.classify(text) ?: return Look.Failed(LinkFailure.NOT_A_VIDEO)
+    /** [height]: the picture height wanted (VM render), else the best up to 1080p. */
+    suspend fun look(text: String, height: Int? = null): Look {
+        val target = LinkUrls.classify(text)?.copy(height = height) ?: return Look.Failed(LinkFailure.NOT_A_VIDEO)
         val s = status(target.site)
         if (!s.on) return Look.Failed(LinkFailure.STOPPED, s)
         return when (val r = lookup.look(target)) {

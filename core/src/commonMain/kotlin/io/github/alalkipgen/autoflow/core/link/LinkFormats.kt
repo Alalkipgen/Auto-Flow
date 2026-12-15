@@ -74,9 +74,11 @@ object LinkFormats {
     /**
      * H.264 first, then VP9, never AV1, at the best height up to 1080p; AAC first, then Opus. AVC with AAC is merged
      * into MP4, any other pair into MKV. With no such pair, the best whole file with sound up to 1080p (one that names
-     * no AV1 or other picture codec). Null when none is left ("This video has no file the app can use").
+     * no AV1 or other picture codec). Null when none is left ("This video has no file the app can use"). With
+     * [height], an offer of that height first (VM render picks the phone video's).
      */
-    fun choose(offers: List<LinkOffer>): LinkChoice? {
+    fun choose(offers: List<LinkOffer>, height: Int? = null): LinkChoice? {
+        if (height != null) offers.filter { it.height == height }.takeIf { it.isNotEmpty() }?.let { choose(it) }?.let { return it }
         val pairs = offers.filter { o ->
             o.sound != null && video(o.videoCodec) != null && audio(o.audioCodec) != null && (o.height ?: 0) in 1..MAX_HEIGHT
         }

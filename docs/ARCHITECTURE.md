@@ -343,7 +343,9 @@ Speak runs Speak's Start (`DubVoiceModel`, the same DUB_TTS job) for every line 
 take, only with voices a VM runs (`VmRun.refused`): Edge, an on-device voice in `--home`, My voice
 only where its clip is; a Gemini voice stops at a gate. Render (`VmRender`) runs after speak when
 the video is at hand, or as the stage: the left-out video from `--source` (by size and length, as
-`--render`), then the same export as `--render`; without a video, speak returns its takes (`run.log`
+`--render`), else from its link (`render.json` `videoLink`, else `SourceVideo.link`) through Link
+import at the phone video's picture height (`VmLinkVideo`, kept in `--home/videos` by link), then
+the same export as `--render`; without a video, speak returns its takes (`run.log`
 says render skipped) and a render stage stops. The finished video stays in `--out` (`VIDEO <path>`);
 the return leaves it out. The Package for VM dialog asks the same
 before a package that starts at speak (`RenderPackageModel.vmVoice`): a Gemini voice keeps Make off,

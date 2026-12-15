@@ -47,6 +47,8 @@ with "This link is not a single video the app can import".
   picture codec of its files with sound, so its whole files are taken as carrying sound; the probe still
   asks for a sound track.
 - With none of these, it fails with "This video has no file the app can use".
+- VM render asks for the phone video's height first (`LinkTarget.height`); the usual choice when the
+  site does not offer it.
 
 ## Downloads
 
