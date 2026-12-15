@@ -3,11 +3,14 @@ package io.github.alalkipgen.autoflow.ui.pack
 import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.model.ArtifactKind
 import io.github.alalkipgen.autoflow.core.model.CoreJson
+import io.github.alalkipgen.autoflow.core.model.DubTake
+import io.github.alalkipgen.autoflow.core.model.DubbingTool
 import io.github.alalkipgen.autoflow.core.model.Mode
 import io.github.alalkipgen.autoflow.core.model.QuickRun
 import io.github.alalkipgen.autoflow.core.model.QuickTool
 import io.github.alalkipgen.autoflow.core.model.SourceVideo
 import io.github.alalkipgen.autoflow.core.model.SubtitlesTool
+import io.github.alalkipgen.autoflow.core.recap.VoiceLock
 import io.github.alalkipgen.autoflow.core.store.ArtifactStore
 import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleCue
@@ -20,6 +23,8 @@ import io.github.alalkipgen.autoflow.ui.projects.ProjectIndex
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import io.github.alalkipgen.autoflow.ui.settings.FakePicker
 import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
+import io.github.alalkipgen.autoflow.ui.voice.EdgeVoices
+import io.github.alalkipgen.autoflow.ui.voice.OnDeviceVoices
 import java.io.File
 import java.nio.file.Files
 import java.util.zip.ZipFile
@@ -32,7 +37,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
 
-/** VM run: transcribe from the package's sound with the video's record kept, then the return package and the `.srt`. */
+/** VM run: transcribe from the package's sound with the video's record kept, speak with voices a VM runs, then the return package. */
 class VmRunTest {
     private val tmp: File = Files.createTempDirectory("af-vm-run").toFile()
     private val root = tmp.path.replace('\\', '/')
@@ -72,7 +77,16 @@ class VmRunTest {
         null
     }
 
-    private fun vm(t: VmTranscribe? = transcribe) = VmRun(dash, session, fs, JvmRenderPackages(), t, app = "9.9.9", peakMemory = { "512 MB" })
+    /** The fake Speak: one take for line c1, saved as the job saves it. */
+    private val speak = VmSpeak { d ->
+        val au = (ArtifactStore(fs, d).put(ByteArray(64) { 1 }, ArtifactKind.AUDIO, "wav") as CoreResult.Ok).value.id
+        val p = session.projectAt(d)!!
+        session.update(d, p.id) { it.copy(dubbing = it.dubbing?.copy(takes = mapOf("c1" to DubTake(au, "k1", 900)))) }
+        null
+    }
+
+    private fun vm(t: VmTranscribe? = transcribe, s: VmSpeak? = speak) =
+        VmRun(dash, session, fs, JvmRenderPackages(), t, s, app = "9.9.9", peakMemory = { "512 MB" })
 
     @Test
     fun transcribeHearsThePackagesSoundAndTheReturnKeepsThePhonesRecord() = runBlocking {
@@ -108,10 +122,41 @@ class VmRunTest {
         val wrong = assertIs<VmRun.Result.Stopped>(vm().run(dir, out, "Film"))
         assertTrue("not from the project's video" in wrong.reason, wrong.reason)
         File("$dir/render.json").writeText(File("$dir/render.json").readText().replace("999-2000", "100-2000"))
-        val stop = assertIs<VmRun.Result.Stopped>(vm { _, _, _ -> VmRun.Result.Stopped("models missing") }.run(dir, out, "Film"))
+        val stop = assertIs<VmRun.Result.Stopped>(vm(VmTranscribe { _, _, _ -> VmRun.Result.Stopped("models missing") }).run(dir, out, "Film"))
         assertEquals("models missing", stop.reason)
         assertTrue(heard.isEmpty())
         assertEquals(video, session.projectAt(dir)!!.subtitles?.video, "the record is back after a stop too")
         assertFalse(File("$out/Film-back.zip").exists())
+    }
+
+    @Test
+    fun speakReturnsTheTakesWithoutAnSrt(): Unit = runBlocking {
+        unpacked(run = "SPEAK")
+        val id = session.projectAt(dir)!!.id
+        session.update(dir, id) { it.copy(dubbing = DubbingTool(lock = VoiceLock(EdgeVoices.PROVIDER, "edge-tts", "NilarNeural", "my"))) }
+        val done = assertIs<VmRun.Result.Done>(vm().run(dir, out, "Film"))
+        assertNull(done.srt, "the .srt is transcribe's")
+        ZipFile(done.back).use { z ->
+            val names = z.entries().toList().map { it.name }
+            assertTrue(names.any { it.startsWith("Film.autoflow/${ArtifactStore.ARTIFACTS_DIR}/") && it.endsWith(".wav") }, "the take rides back: $names")
+            val log = z.getInputStream(z.getEntry("Film.autoflow/run.log")).readBytes().decodeToString()
+            assertTrue("stage SPEAK" in log && "voice edge edge-tts NilarNeural" in log, log)
+        }
+        File(dir).deleteRecursively()
+        unpacked(run = "RENDER")
+        assertIs<VmRun.Result.Stopped>(vm().run(dir, out, "Film"), "render is not on a VM yet")
+    }
+
+    @Test
+    fun aVmSpeaksOnlyWithVoicesItCanRun() {
+        val edge = VoiceLock(EdgeVoices.PROVIDER, "edge-tts", "NilarNeural", "my")
+        val nara = VoiceLock(OnDeviceVoices.PROVIDER, "nara-mini", "Nara", "my")
+        val mine = VoiceLock(OnDeviceVoices.PROVIDER, "voxcpm2", OnDeviceVoices.CLONE_VOICE, "my")
+        val gemini = VoiceLock("gemini", "gemini-tts", "Charon", "my")
+        assertNull(VmRun.refused(listOf(edge, nara), ready = { true }))
+        assertTrue("Gemini key" in VmRun.refused(listOf(edge, gemini), ready = { true })!!)
+        assertTrue("--fetch-models speak --model nara-mini" in VmRun.refused(listOf(nara), ready = { false })!!)
+        assertTrue("My voice needs your clip" in VmRun.refused(listOf(mine), ready = { false })!!)
+        assertNull(VmRun.refused(listOf(mine), ready = { true }), "My voice where its clip is")
     }
 }

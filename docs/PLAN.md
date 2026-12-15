@@ -161,8 +161,9 @@ Heavy stages on a Linux VM from Config only packages ([specs/vm-work.md](specs/v
    `render.json`: file, `videoKey`, length); opening a package and return packages leave it out. Open:
    TS and VFR fixtures, the size for the owner's 10-min clip, carrying it for render from a link.
 5. VM run: in progress. Done: `AutoFlow --run` transcribes on device from the package's sound and
-   writes `<name>-back.zip`, `<name>.srt` and `run.log`; `AutoFlow --fetch-models transcribe` fetches
-   its models into the home. Open: speak and render on the VM, the voice choice in the package dialog, the version check on the phone.
+   writes `<name>-back.zip`, `<name>.srt` and `run.log`; it speaks with Edge or on-device voices (a
+   Gemini voice stops at a gate); `AutoFlow --fetch-models transcribe|speak` fetches the models into
+   the home. Open: render on the VM, the voice choice in the package dialog, the version check on the phone.
 6. VM render: open.
 7. Translate with a chat app: open.
 
