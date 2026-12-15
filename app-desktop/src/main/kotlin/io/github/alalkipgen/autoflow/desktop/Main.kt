@@ -41,6 +41,11 @@ fun main(args: Array<String>) {
         System.setProperty("java.awt.headless", "true")
         exitProcess(WikiGate.run(args.drop(1)))
     }
+    // `--run`: a Package for VM's next stage, on the command line (VmRunCommand).
+    if (args.firstOrNull() == VmRunCommand.FLAG) {
+        System.setProperty("java.awt.headless", "true")
+        exitProcess(VmRunCommand.run(args.toList()))
+    }
     // `--render` / `--help` run on the command line, without the window.
     if (HeadlessRender.wanted(args)) {
         System.setProperty("java.awt.headless", "true")

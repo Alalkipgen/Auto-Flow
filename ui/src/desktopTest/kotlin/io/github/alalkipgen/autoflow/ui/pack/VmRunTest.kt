@@ -1,0 +1,117 @@
+package io.github.alalkipgen.autoflow.ui.pack
+
+import io.github.alalkipgen.autoflow.core.CoreResult
+import io.github.alalkipgen.autoflow.core.model.ArtifactKind
+import io.github.alalkipgen.autoflow.core.model.CoreJson
+import io.github.alalkipgen.autoflow.core.model.Mode
+import io.github.alalkipgen.autoflow.core.model.QuickRun
+import io.github.alalkipgen.autoflow.core.model.QuickTool
+import io.github.alalkipgen.autoflow.core.model.SourceVideo
+import io.github.alalkipgen.autoflow.core.model.SubtitlesTool
+import io.github.alalkipgen.autoflow.core.store.ArtifactStore
+import io.github.alalkipgen.autoflow.core.store.ProjectStore
+import io.github.alalkipgen.autoflow.core.subtitles.SubtitleCue
+import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
+import io.github.alalkipgen.autoflow.platform.JvmFs
+import io.github.alalkipgen.autoflow.platform.JvmRenderPackages
+import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
+import io.github.alalkipgen.autoflow.ui.projects.DashboardModel
+import io.github.alalkipgen.autoflow.ui.projects.ProjectIndex
+import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
+import io.github.alalkipgen.autoflow.ui.settings.FakePicker
+import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
+import java.io.File
+import java.nio.file.Files
+import java.util.zip.ZipFile
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
+
+/** VM run: transcribe from the package's sound with the video's record kept, then the return package and the `.srt`. */
+class VmRunTest {
+    private val tmp: File = Files.createTempDirectory("af-vm-run").toFile()
+    private val root = tmp.path.replace('\\', '/')
+    private val fs = JvmFs()
+    private val store = ProjectStore(fs)
+    private val index = ProjectIndex(fs, "$root/app/projects.json")
+    private val current = CurrentProject()
+    private val session = ProjectSession(fs, store, index, current)
+    private val dash = DashboardModel(fs, store, index, SettingsStore(fs, "$root/app/settings.json"), FakePicker(), current)
+    private val dir = "$root/work/Film.autoflow"
+    private val out = "$root/out".also { File(it).mkdirs() }
+    private val video = SourceVideo("source/movie.mp4", 100, 2_000, 320, 240, 25.0, audioLeadMs = 120)
+
+    @AfterTest
+    fun cleanup() { tmp.deleteRecursively() }
+
+    /** A Package for VM unpacked on the VM: no video, its sound, `render.json` naming [run]. */
+    private fun unpacked(run: String? = "TRANSCRIBE", videoKey: String = "100-2000"): RenderPlan {
+        val p = (store.create(dir, "Film", Mode.DUBBING) as CoreResult.Ok).value
+        val saved = (store.save(dir, p.copy(subtitles = SubtitlesTool(video = video, quick = QuickRun(QuickTool.DUB, lang = "my", model = "nara")))) as CoreResult.Ok).value
+        File("$dir/sound.flac").writeBytes(ByteArray(40) { 3 })
+        val plan = RenderPlan(format = RenderPlan.FORMAT, mode = Mode.DUBBING, run = run, sound = PackageSound("sound.flac", videoKey, 2_000),
+            packedFrom = PackedFrom(saved.id, saved.updatedAt), leftOut = listOf(LeftOutVideo("source/movie.mp4", 100, 2_000)))
+        File("$dir/render.json").writeText(CoreJson.encodeToString(RenderPlan.serializer(), plan))
+        return plan
+    }
+
+    private val heard = mutableListOf<Triple<SourceVideo?, String?, String?>>()
+
+    /** The fake on-device transcribe: what the project's video was, then a new version with two lines. */
+    private val transcribe = VmTranscribe { d, lang, model ->
+        val p = session.projectAt(d)!!
+        heard += Triple(p.subtitles?.video, lang, model)
+        val doc = SubtitleDoc(source = "tx:x", nextId = 3, cues = listOf(SubtitleCue("c1", 1_000, 2_000, "Hello"), SubtitleCue("c2", 2_500, 3_000, "World")))
+        val id = (ArtifactStore(fs, d).put(CoreJson.encodeToString(SubtitleDoc.serializer(), doc).encodeToByteArray(), ArtifactKind.SUBTITLES, "json") as CoreResult.Ok).value.id
+        session.update(d, p.id) { it.copy(subtitles = it.subtitles?.copy(current = id)) }
+        null
+    }
+
+    private fun vm(t: VmTranscribe? = transcribe) = VmRun(dash, session, fs, JvmRenderPackages(), t, app = "9.9.9", peakMemory = { "512 MB" })
+
+    @Test
+    fun transcribeHearsThePackagesSoundAndTheReturnKeepsThePhonesRecord() = runBlocking {
+        val plan = unpacked()
+        val done = assertIs<VmRun.Result.Done>(vm().run(dir, out, "Film"))
+        val (during, lang, model) = heard.single()
+        assertEquals(video.copy(file = "sound.flac", audioLeadMs = 0), during, "the sound is read with lead 0; size and length stay the video's")
+        assertEquals("my" to "nara", lang to model, "the Quick run's language and model")
+        assertEquals(video, session.projectAt(dir)!!.subtitles?.video, "the video's record is back")
+        val srt = File(done.srt!!).readText()
+        assertTrue("00:00:01,000 --> 00:00:02,000" in srt && "Hello" in srt && "World" in srt, srt)
+        assertEquals("$out/Film-back.zip", done.back)
+        ZipFile(done.back).use { z ->
+            val names = z.entries().toList().map { it.name }
+            assertFalse(names.any { it.endsWith("sound.flac") }, "the return leaves the sound out: $names")
+            val log = z.getInputStream(z.getEntry("Film.autoflow/run.log")).readBytes().decodeToString()
+            assertTrue("stage TRANSCRIBE" in log && "model nara" in log && "peak memory 512 MB" in log && "app 9.9.9" in log, log)
+            val back = RenderPlan.decode(z.getInputStream(z.getEntry("Film.autoflow/render.json")).readBytes())!!
+            assertNull(back.run, "nothing left for a VM")
+            assertNull(back.sound)
+            assertEquals("9.9.9", back.app)
+            assertEquals(plan.packedFrom, back.packedFrom, "the phone's own packedFrom")
+            assertEquals(plan.leftOut, back.leftOut)
+        }
+    }
+
+    @Test
+    fun gatesStopBeforeAnythingRuns() = runBlocking {
+        unpacked(run = null)
+        assertIs<VmRun.Result.Stopped>(vm().run(dir, out, "Film"), "made with Render package, not Package for VM")
+        File(dir).deleteRecursively()
+        unpacked(videoKey = "999-2000")
+        val wrong = assertIs<VmRun.Result.Stopped>(vm().run(dir, out, "Film"))
+        assertTrue("not from the project's video" in wrong.reason, wrong.reason)
+        File("$dir/render.json").writeText(File("$dir/render.json").readText().replace("999-2000", "100-2000"))
+        val stop = assertIs<VmRun.Result.Stopped>(vm { _, _, _ -> VmRun.Result.Stopped("models missing") }.run(dir, out, "Film"))
+        assertEquals("models missing", stop.reason)
+        assertTrue(heard.isEmpty())
+        assertEquals(video, session.projectAt(dir)!!.subtitles?.video, "the record is back after a stop too")
+        assertFalse(File("$out/Film-back.zip").exists())
+    }
+}
