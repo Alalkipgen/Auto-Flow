@@ -28,8 +28,9 @@ object AudioFilters {
      * `silencedetect` log lists every pause of at least [gapMs] below [thresholdDb] in [input] ([parseSilences]).
      * Audio only, nothing is written.
      */
-    fun silenceDetectArgs(input: String, gapMs: Long = SILENCE_GAP_MS, thresholdDb: Int = SILENCE_THRESHOLD_DB): List<String> =
-        listOf("-hide_banner", "-nostdin", "-nostats", "-i", input, "-vn", "-af", "silencedetect=n=${thresholdDb}dB:d=${sec(gapMs)}", "-f", "null", "-")
+    fun silenceDetectArgs(input: String, gapMs: Long = SILENCE_GAP_MS, thresholdDb: Int = SILENCE_THRESHOLD_DB, leadMs: Long = 0): List<String> =
+        listOf("-hide_banner", "-nostdin", "-nostats") + SourceSound.input(leadMs) + listOf("-i", input, "-vn", "-af",
+            (if (leadMs != 0L) "${SourceSound.ALIGN}," else "") + "silencedetect=n=${thresholdDb}dB:d=${sec(gapMs)}", "-f", "null", "-")
 
     /** A pause found by `silencedetect`, in seconds of the input; [end] null = it runs to the end. */
     data class Silence(val start: Double, val end: Double?)

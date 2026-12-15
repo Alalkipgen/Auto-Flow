@@ -19,22 +19,23 @@ class PauseFinder(private val tools: ToolRunner, private val ffmpeg: String, pri
     /** [floorDb] = the adaptive floor used; null = a fixed threshold. */
     data class Found(val pauses: List<AudioFilters.Silence>, val floorDb: Double?)
 
+    /** [leadMs] = the video's Source sound alignment lead, so pauses land on the picture's timeline (0 for a sound file). */
     suspend fun find(input: String, workDir: String, scratchDir: String, timeoutMs: Long, silence: ToolsConfig.Silence,
-        fixedDb: Int, fixedGapMs: Long): Found? {
-        if (silence.adaptive) adaptive(input, workDir, scratchDir, timeoutMs, silence)?.let { return it }
+        fixedDb: Int, fixedGapMs: Long, leadMs: Long = 0): Found? {
+        if (silence.adaptive) adaptive(input, workDir, scratchDir, timeoutMs, silence, leadMs)?.let { return it }
         val (db, gap) = if (silence.adaptive) AudioFilters.SILENCE_THRESHOLD_DB to silence.minPauseMs else fixedDb to fixedGapMs
-        val r = tools.run(listOf(ffmpeg) + AudioFilters.silenceDetectArgs(input, gap, db), workDir, timeoutMs, keepOutput = true) {}
+        val r = tools.run(listOf(ffmpeg) + AudioFilters.silenceDetectArgs(input, gap, db, leadMs), workDir, timeoutMs, keepOutput = true) {}
         if (r !is ToolExec.Done || r.timedOut || r.exitCode != 0) return null
         return Found(AudioFilters.parseSilences(r.output), null)
     }
 
-    private suspend fun adaptive(input: String, workDir: String, scratchDir: String, timeoutMs: Long, c: ToolsConfig.Silence): Found? {
+    private suspend fun adaptive(input: String, workDir: String, scratchDir: String, timeoutMs: Long, c: ToolsConfig.Silence, leadMs: Long): Found? {
         val meter = LevelMeter(RATE, c.frameMs.coerceAtLeast(1))
         val scratch = joinPath(scratchDir, SCRATCH)
         val full = RATE * 2L * AudioMeasure.WINDOW_SEC
         try {
             for (w in 0 until AudioMeasure.MAX_WINDOWS) {
-                val r = tools.run(listOf(ffmpeg) + AudioMeasure.pcmArgs(input, scratch, w * AudioMeasure.WINDOW_SEC, AudioMeasure.WINDOW_SEC, RATE),
+                val r = tools.run(listOf(ffmpeg) + AudioMeasure.pcmArgs(input, scratch, w * AudioMeasure.WINDOW_SEC, AudioMeasure.WINDOW_SEC, RATE, leadMs),
                     workDir, timeoutMs, keepOutput = false) {}
                 if (r !is ToolExec.Done || r.timedOut || r.exitCode != 0) return null
                 val bytes = runCatching { fs.read(scratch) }.getOrElse { if (w == 0) return null else ByteArray(0) }

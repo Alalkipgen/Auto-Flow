@@ -25,6 +25,7 @@ import kotlinx.coroutines.runBlocking
  * finds the lead, and the Dub mix and its export, Add on top, Save the sound only, the cleaning's Before, and the
  * transcription PCM and scene sound all put the click at 0.30 s ±10 ms (a seek moves it by exactly the seek). An
  * MPEG-TS video with late sound, rewrapped as Matroska (its sound copied, or Blu-ray PCM as FLAC), keeps the same lead.
+ * Sound in package: the 16 kHz FLAC read with lead 0 gives the same click and pauses as the video read with its lead.
  */
 class SourceSoundFfmpegTest {
     @Test fun soundThatStartsLateIsPaddedToThePicture() = check("late", soundAfterPictureMs = 278)
@@ -142,17 +143,42 @@ class SourceSoundFfmpegTest {
             RealFfmpeg.ok(listOf(ffmpeg) + SceneAudio.args("v.mp4", AudioChunk(listOf(ChunkScene(100, 600, 0), ChunkScene(1_000, 1_500, 500))),
                 "scenes.m4a", lead), dir)
             click(RealFfmpeg.samples(ffmpeg, File(dir, "scenes.m4a"), dir), 48_000, CLICK_MS - 100, "the scene sound")
+
+            // Sound in package: the FLAC read with lead 0 hears the click where the video read with its lead does.
+            RealFfmpeg.ok(listOf(ffmpeg) + SourceSound.packageArgs("v.mp4", "sound.flac", lead), dir)
+            for (from in listOf(0L, 100L)) {
+                RealFfmpeg.ok(listOf(ffmpeg) + SpanPcm.args("v.mp4", "video.pcm", from, 1_500, SpanPcm.RATE, lead), dir)
+                RealFfmpeg.ok(listOf(ffmpeg) + SpanPcm.args("sound.flac", "sound.pcm", from, 1_500, SpanPcm.RATE), dir)
+                val video = click(s16(File(dir, "video.pcm").readBytes()), SpanPcm.RATE, CLICK_MS - from, "the video's PCM from $from ms")
+                val sound = click(s16(File(dir, "sound.pcm").readBytes()), SpanPcm.RATE, CLICK_MS - from, "the package sound's PCM from $from ms")
+                assertTrue(abs(video - sound) <= 1.0, "the package sound's click at $sound ms, the video's at $video ms")
+            }
+            // Pauses: the levels and silencedetect put the click at the same time from the video (its lead) and the sound file.
+            RealFfmpeg.ok(listOf(ffmpeg) + AudioMeasure.pcmArgs("v.mp4", "levels.pcm", 0, 2, PauseFinder.RATE, lead), dir)
+            click(s16(File(dir, "levels.pcm").readBytes()), PauseFinder.RATE, CLICK_MS, "the pause levels")
+            RealFfmpeg.ok(listOf(ffmpeg) + AudioMeasure.pcmArgs("sound.flac", "levels.pcm", 0, 2, PauseFinder.RATE), dir)
+            click(s16(File(dir, "levels.pcm").readBytes()), PauseFinder.RATE, CLICK_MS, "the package sound's pause levels")
+            fun silenceEndMs(args: List<String>): Double {
+                val (code, log) = RealFfmpeg.run(listOf(ffmpeg) + args, dir)
+                assertEquals(0, code, log)
+                return (AudioFilters.parseSilences(log).first().end ?: fail("no pause end: $log")) * 1000
+            }
+            val fromVideo = silenceEndMs(AudioFilters.silenceDetectArgs("v.mp4", 100, -35, lead))
+            val fromSound = silenceEndMs(AudioFilters.silenceDetectArgs("sound.flac", 100, -35))
+            assertTrue(abs(fromVideo - CLICK_MS) <= 10, "the video's pause ends at $fromVideo ms")
+            assertTrue(abs(fromVideo - fromSound) <= 1000.0 / 24, "the pause ends at $fromSound ms from the sound file, $fromVideo ms from the video")
         } finally {
             dir.deleteRecursively()
         }
     }
 
-    /** The click (the first sample above half scale) is at [wantMs] ±10 ms of [samples] at [rate] Hz. */
-    private fun click(samples: FloatArray, rate: Int, wantMs: Long, what: String) {
+    /** The click (the first sample above half scale) is at [wantMs] ±10 ms of [samples] at [rate] Hz; its ms. */
+    private fun click(samples: FloatArray, rate: Int, wantMs: Long, what: String): Double {
         val i = samples.indexOfFirst { abs(it) > 0.5f }
         if (i < 0) fail("$what: no click")
         val ms = i * 1000.0 / rate
         assertTrue(abs(ms - wantMs) <= 10, "$what: the click at ${"%.1f".format(ms)} ms, not $wantMs ms")
+        return ms
     }
 
     private fun s16(bytes: ByteArray): FloatArray {

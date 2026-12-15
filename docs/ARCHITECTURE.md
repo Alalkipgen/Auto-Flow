@@ -194,7 +194,8 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
   command that reads only its sound, so `ProjectSession.settleMovie` rewraps it right after the copy as
   `source/movie.mkv` (`SourceSound.rewrapArgs`: the first picture and every sound copied, else the sound as FLAC,
   which Blu-ray PCM needs); when neither works, or the disk cannot hold the rewrap, the import is refused and
-  nothing stays in `source/`.
+  nothing stays in `source/`. `PauseFinder` reads with the lead too. `SourceSound.packageArgs` writes the sound
+  for Sound in package: 16 kHz mono FLAC whose zero is the picture's, so it is read with lead 0.
 - **Sync check.** Each finished render, dub export and burned-subtitle video is read back with ffprobe
   (`MediaProbe.streams`, `SyncCheck`): the picture must have `round(total × fps)` ±1 frames, the sound must last
   the total ±1 frame and start within 2 frames of the picture. The result goes into `<name>.result.json`

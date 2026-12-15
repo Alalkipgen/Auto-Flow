@@ -45,7 +45,8 @@ class SourceSoundScanTest {
 
     @Test
     fun noOtherFileDecodesSoundUnlisted() {
-        val known = builders.keys.map { File(it).name }.toSet()
+        // SourceSound.kt is the rule itself (Sound in package reads the video with it).
+        val known = builders.keys.map { File(it).name }.toSet() + "SourceSound.kt"
         val unlisted = root.listFiles().orEmpty().filter { File(it, "src").isDirectory }.flatMap { module ->
             File(module, "src").listFiles().orEmpty().filter { it.isDirectory && !it.name.endsWith("Test") }
                 .flatMap { set -> set.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList() }

@@ -155,7 +155,9 @@ Heavy stages on a Linux VM from Config only packages ([specs/vm-work.md](specs/v
    starts (`run` in `render.json`: `TRANSCRIBE`, `SPEAK` or `RENDER`). A rewrapped `.ts` keeps its
    original size, so Open package also accepts the owner's `.ts` and rewraps it on the way in (Subtitles
    and Dubbing; Movie Recap keeps its copy's size only).
-4. Sound in package: open.
+4. Sound in package: in progress. Done: `PauseFinder` reads with the video's lead, and
+   `SourceSound.packageArgs` writes the 16 kHz mono FLAC (same click and pauses as the video, tested on
+   late and early sound). Open: the package carries it.
 5. VM run: open.
 6. VM render: open.
 7. Translate with a chat app: open.

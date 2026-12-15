@@ -48,7 +48,8 @@ in [DECISIONS.md](../DECISIONS.md#jobs-and-rendering). Facts below were checked 
 12. Every reader of a video's sound puts `SourceSound.input(leadMs)` before `-i` and `ALIGN` on the
     sound. `input` only shifts an early sound; a late sound relies on the picture to hold zero. A file
     with only sound starts at its first sound, so a late sound loses its lead there (the same reason
-    `.ts` is rewrapped). `PauseFinder` reads `video.file` with no lead at all.
+    `.ts` is rewrapped). `PauseFinder` reads `video.file` with no lead at all. Fixed: it reads with the
+    video's lead.
 13. `VideoTranscriber` keys its work on `sizeBytes-durationMs` and reads 16 kHz mono through `SpanPcm`;
     Find speakers reads the same way.
 14. Today's `.srt` import is a source import, not a translation import.
