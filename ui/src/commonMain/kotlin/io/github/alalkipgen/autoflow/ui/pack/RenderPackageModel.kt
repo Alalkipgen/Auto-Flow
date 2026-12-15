@@ -81,6 +81,10 @@ data class RenderPlan(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val sound: PackageSound? = null,
+    /** VM render: a link the owner pasted for the left-out video (an old project, his own cloud copy); null = the project's own `SourceVideo.link` or `--source`. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val videoLink: String? = null,
 ) {
     companion object {
         const val FORMAT = "autoflow-render"
@@ -244,8 +248,15 @@ class RenderPackageModel(
     fun vmMyVoice(stage: VmStage?): Boolean =
         stage == VmStage.SPEAK && VmRun.voicesOf(session.open?.project?.dubbing).any { io.github.alalkipgen.autoflow.ui.voice.OnDeviceVoices.isClone(it) }
 
-    /** Package for VM: a Config only package whose `render.json` names the stage the VM starts at. */
-    fun packForVm(plan: RenderPlan, stage: VmStage?) = pack(plan.copy(run = stage?.name), configOnly = true)
+    /** VM render: the open project's own link to its video (Link import), or null. */
+    fun vmLink(): String? = session.open?.project?.subtitles?.video?.link
+
+    /** VM render: a VM run of [stage] renders, so the dialog says where the VM gets the video. */
+    fun vmRenders(stage: VmStage?): Boolean = stage == VmStage.SPEAK || stage == VmStage.RENDER
+
+    /** Package for VM: a Config only package whose `render.json` names the stage the VM starts at, and [link] the owner pasted. */
+    fun packForVm(plan: RenderPlan, stage: VmStage?, link: String? = null) =
+        pack(plan.copy(run = stage?.name, videoLink = link?.trim()?.takeIf { it.isNotEmpty() && vmRenders(stage) }), configOnly = true)
 
     fun share(title: String) = done()?.let { result(share?.share(it, ZIP_MIME, title)) }
     fun openFolder() = done()?.let { result(share?.openFolder(it.substringBeforeLast('/'))) }

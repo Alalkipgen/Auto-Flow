@@ -322,7 +322,9 @@ button. A headless render of a project saved after its `render.json` uses the pr
 are no lines, `SPEAK` once the script is approved and a line has no current take, `RENDER` when every
 line has one, none while lines wait for translation or approval. When the VM transcribes, the package
 carries the video's sound as `sound.flac` (Sound in package, `render.json` `sound`); a project never
-keeps or packs its own. A video from Link import keeps its link as `SourceVideo.link`. A `.ts`
+keeps or packs its own. A video from Link import keeps its link as `SourceVideo.link`. When the VM renders (next stage speak
+or render), the dialog says where it gets the video: that link, a link the owner pastes
+(`render.json` `videoLink`), or a file given with `--source`. A `.ts`
 rewrapped at import keeps its size as `originalSizeBytes`, so the
 owner's own `.ts` is accepted too and rewrapped on the way in.
 

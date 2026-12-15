@@ -98,7 +98,7 @@ class VmRunTest {
         assertEquals(video, session.projectAt(dir)!!.subtitles?.video, "the video's record is back")
         val srt = File(done.srt!!).readText()
         assertTrue("00:00:01,000 --> 00:00:02,000" in srt && "Hello" in srt && "World" in srt, srt)
-        assertEquals("$out/Film-back.zip", done.back)
+        assertEquals(File("$out/Film-back.zip").canonicalFile, File(done.back).canonicalFile)
         ZipFile(done.back).use { z ->
             val names = z.entries().toList().map { it.name }
             assertFalse(names.any { it.endsWith("sound.flac") }, "the return leaves the sound out: $names")

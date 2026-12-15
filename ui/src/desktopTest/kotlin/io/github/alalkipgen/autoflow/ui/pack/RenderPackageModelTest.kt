@@ -5,9 +5,12 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
 import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.library.LibraryStore
@@ -326,6 +329,32 @@ class RenderPackageModelTest {
         onNodeWithTag("package-vm-make").performClick()
         waitUntil(timeoutMillis = 60_000) { onAllNodesWithTag("package-vm-notice").fetchSemanticsNodes().isNotEmpty() }
         assertEquals("SPEAK", RenderPlan.decode(JvmRenderPackages().let { p -> runBlocking { (p.read(assertNotNull(model.state.value.zip), RenderPlan.FILE) as PlatformResult.Ok).value!! } })?.run)
+    }
+
+    /** VM render: the dialog says where the VM gets the video; a pasted link goes into render.json, a bad one keeps Make off. */
+    @Test
+    fun thePackageForVmDialogSaysWhereTheVmGetsTheVideo() = runComposeUiTest {
+        open()
+        val model = model()
+        val render = io.github.alalkipgen.autoflow.core.dubbing.VmStage.RENDER
+        setContent { PackageForVmDialog(model, { RenderPlan(mode = Mode.SUBTITLES) }, render) {} }
+        onNodeWithTag("package-vm-link").assertDoesNotExist()
+        val field = onNodeWithContentDescription(UiText.PACKAGE_VM_LINK_HINT.text(UiLanguage.ENGLISH))
+        field.performTextInput("not a link")
+        onNodeWithTag("package-vm-link-bad").assertExists()
+        onNodeWithTag("package-vm-make").assertIsNotEnabled()
+        field.performTextClearance()
+        field.performTextInput("https://youtu.be/dQw4w9WgXcQ")
+        onNodeWithTag("package-vm-link-bad").assertDoesNotExist()
+        onNodeWithTag("package-vm-make").performClick()
+        waitUntil(timeoutMillis = 60_000) { onAllNodesWithTag("package-vm-notice").fetchSemanticsNodes().isNotEmpty() }
+        val plan = RenderPlan.decode(JvmRenderPackages().let { p -> runBlocking { (p.read(assertNotNull(model.state.value.zip), RenderPlan.FILE) as PlatformResult.Ok).value!! } })
+        assertEquals("https://youtu.be/dQw4w9WgXcQ", plan?.videoLink)
+        // A project from Link import: its own link, nothing to paste.
+        val video = session.projectAt(dir)!!.subtitles!!.video!!.copy(link = "https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+        current.set(OpenProject(dir, (store.save(dir, session.projectAt(dir)!!.let { it.copy(subtitles = it.subtitles!!.copy(video = video)) }) as CoreResult.Ok).value))
+        assertEquals(video.link, model.vmLink())
+        assertFalse(model.vmRenders(io.github.alalkipgen.autoflow.core.dubbing.VmStage.TRANSCRIBE), "transcribe needs no video")
     }
 
     /** Package for VM at speak: a Gemini voice stops Make; My voice waits for "The VM has my clip". */

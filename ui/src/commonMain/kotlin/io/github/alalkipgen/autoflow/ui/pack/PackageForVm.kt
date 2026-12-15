@@ -6,9 +6,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import io.github.alalkipgen.autoflow.core.dubbing.VmStage
+import io.github.alalkipgen.autoflow.core.link.LinkUrls
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 import io.github.alalkipgen.autoflow.ui.components.AfText
 import io.github.alalkipgen.autoflow.ui.components.ButtonKind
@@ -18,6 +20,7 @@ import io.github.alalkipgen.autoflow.ui.components.GlassDialogAction
 import io.github.alalkipgen.autoflow.ui.components.GlassDialogButtons
 import io.github.alalkipgen.autoflow.ui.components.GlassIconButton
 import io.github.alalkipgen.autoflow.ui.components.GlassSwitchRow
+import io.github.alalkipgen.autoflow.ui.components.GlassTextField
 import io.github.alalkipgen.autoflow.ui.theme.GlassShapes
 import io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.My
@@ -56,6 +59,19 @@ internal fun PackageForVmDialog(model: RenderPackageModel, plan: () -> RenderPla
         if (model.vmMyVoice(stage)) GlassSwitchRow(My.breakSyllables(tr(UiText.PACKAGE_VM_MY_CLIP)), clip, { clip = it }, Modifier.testTag("package-vm-clip"))
         val voice = model.vmVoice(stage, clip)
         voice?.let { GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(it)), AutoFlowColors.Amber, textModifier = Modifier.testTag("package-vm-voice")) }
+        // VM render: where the VM gets the video — the project's link, a link pasted here, or a file given with --source.
+        var link by remember { mutableStateOf("") }
+        val own = model.vmLink()
+        val badLink = link.isNotBlank() && LinkUrls.classify(link) == null
+        if (model.vmRenders(stage)) {
+            if (own != null) AfText(My.breakSyllables(tr(UiText.PACKAGE_VM_FROM_LINK, "link" to own)).replace("/", "/\u200B"), Modifier.testTag("package-vm-link"))
+            else {
+                AfText(My.breakSyllables(tr(UiText.PACKAGE_VM_VIDEO_HOW)), muted = true)
+                GlassTextField(link, { link = it }, tr(UiText.PACKAGE_VM_LINK_HINT), Modifier.fillMaxWidth().testTag("package-vm-link-field"))
+                if (badLink) GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.LINK_NOT_A_VIDEO)), AutoFlowColors.Amber,
+                    textModifier = Modifier.testTag("package-vm-link-bad"))
+            }
+        }
         if (s.busy) AfText(My.breakSyllables(tr(UiText.PACKAGE_MAKING, "percent" to (s.progress * 100).toInt())), Modifier.testTag("package-vm-busy"))
         s.notice?.let {
             val text = My.breakSyllables(it.text(LocalUiLanguage.current)).replace("/", "/\u200B").replace("\\", "\\\u200B")
@@ -68,8 +84,8 @@ internal fun PackageForVmDialog(model: RenderPackageModel, plan: () -> RenderPla
             model.sharesFiles -> GlassDialogAction(tr(UiText.SHARE), { model.share(title) }, icon = AfIcons.Regular.Share, tag = "package-vm-share")
             else -> GlassDialogAction(tr(UiText.OPEN_FOLDER), { model.openFolder() }, icon = AfIcons.Regular.Folder, tag = "package-vm-folder")
         }
-        val make = GlassDialogAction(tr(UiText.PACKAGE_VM_MAKE), { model.packForVm(plan(), stage) }, if (done) ButtonKind.Secondary else ButtonKind.Primary,
-            AfIcons.Regular.Box, enabled = !s.busy && voice == null, tag = "package-vm-make")
+        val make = GlassDialogAction(tr(UiText.PACKAGE_VM_MAKE), { model.packForVm(plan(), stage, link.takeIf { own == null }) }, if (done) ButtonKind.Secondary else ButtonKind.Primary,
+            AfIcons.Regular.Box, enabled = !s.busy && voice == null && !badLink, tag = "package-vm-make")
         GlassDialogButtons(GlassDialogAction(tr(UiText.CLOSE), onClose, tag = "package-vm-close"), *listOfNotNull(make, after).toTypedArray())
     }
 }

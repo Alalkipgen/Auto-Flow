@@ -165,9 +165,9 @@ Heavy stages on a Linux VM from Config only packages ([specs/vm-work.md](specs/v
    Gemini voice stops at a gate); `AutoFlow --fetch-models transcribe|speak` fetches the models into
    the home; the package dialog gives the VM only voices it runs; the phone says when another version
    made a return and refuses a newer project format. Open: render on the VM (VM render).
-6. VM render: in progress. Done: Link import keeps the link in the project (`SourceVideo.link`).
-   Open: where the VM gets the video in the package dialog, render on the VM, the copy check, voice
-   removal on the VM.
+6. VM render: in progress. Done: Link import keeps the link in the project (`SourceVideo.link`);
+   the package dialog says where the VM gets the video (or takes a pasted link). Open: render on the
+   VM, the copy check, voice removal on the VM.
 7. Translate with a chat app: open.
 
 Decided later: On-device translate gate, then One-trip dub.
