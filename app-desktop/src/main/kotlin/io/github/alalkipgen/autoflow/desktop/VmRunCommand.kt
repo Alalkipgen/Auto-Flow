@@ -1,0 +1,126 @@
+package io.github.alalkipgen.autoflow.desktop
+
+import io.github.alalkipgen.autoflow.ai.registry.aiModule
+import io.github.alalkipgen.autoflow.platform.AppDirs
+import io.github.alalkipgen.autoflow.platform.JvmRenderPackages
+import io.github.alalkipgen.autoflow.platform.PackageFile
+import io.github.alalkipgen.autoflow.platform.PlatformResult
+import io.github.alalkipgen.autoflow.ui.di.uiModule
+import io.github.alalkipgen.autoflow.ui.pack.VmRun
+import io.github.alalkipgen.autoflow.ui.settings.AppInfo
+import java.io.File
+import java.io.PrintStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.zip.ZipFile
+import kotlinx.coroutines.runBlocking
+import org.koin.core.KoinApplication
+import org.koin.dsl.koinApplication
+
+/**
+ * `AutoFlow --run <package.zip> --home <folder> [--out <folder>] [--lang <code>] [--model <id>]` runs a Package for VM's
+ * next stage without the window ([VmRun]): the package is unpacked into the output folder with its sound, run with the
+ * app home [Args.home] (its on-device models stay there between runs; `--run` never downloads), and the return package
+ * `<name>-back.zip` (and after transcribe `<name>.srt`) is written next to it, printed as `OUTPUT <path>`.
+ *
+ * Exit codes: 0 done, 1 failed, 2 bad arguments or stopped at a gate (the reason is printed).
+ */
+object VmRunCommand {
+    const val FLAG = "--run"
+    const val LOG = "autoflow-run.log"
+    const val OK = 0
+    const val FAILED = 1
+    const val STOPPED = 2
+
+    val USAGE = """
+        Usage: AutoFlow --run <package.zip> --home <folder> [--out <folder>] [--lang <code>] [--model <id>]
+
+          Runs a Package for VM (Dubbing > Package for VM) without opening the window, then writes
+          <name>-back.zip for Open package on the phone (and <name>.srt after transcribe).
+          --home   the app folder with the on-device models (fetched once; kept between runs)
+          --out    where the project and the return go (default: the folder of the package)
+          --lang   the spoken language (default: the one picked on the phone)
+          --model  the on-device speech model (default: the one picked on the phone)
+        Needs ffmpeg on PATH (Linux: sudo apt install ffmpeg).
+    """.trimIndent()
+
+    data class Args(val input: File, val home: File, val out: File?, val lang: String?, val model: String?)
+
+    /** The arguments, or why they are wrong; null = help. */
+    fun parse(args: List<String>): Pair<Args?, String?> {
+        if (args.any { it == "--help" || it == "-h" }) return null to null
+        val rest = if (args.firstOrNull() == FLAG) args.drop(1) else args
+        val v = mutableMapOf<String, String>()
+        var input: String? = null
+        var i = 0
+        while (i < rest.size) {
+            val a = rest[i]
+            if (a in setOf("--home", "--out", "--lang", "--model")) {
+                v[a] = rest.getOrNull(i + 1)?.takeIf { !it.startsWith("--") } ?: return null to "$a needs a value."
+                i += 2
+                continue
+            }
+            if (a.startsWith("--") || input != null) return null to "Unknown argument: $a"
+            input = a
+            i++
+        }
+        val file = File(input ?: return null to "Give the package to run.").absoluteFile
+        val home = v["--home"] ?: return null to "--home is needed: the folder with the on-device models."
+        return Args(file, File(home).absoluteFile, v["--out"]?.let { File(it).absoluteFile }, v["--lang"], v["--model"]) to null
+    }
+
+    fun run(args: List<String>, out: PrintStream = System.out, err: PrintStream = System.err): Int {
+        val (a, bad) = parse(args)
+        if (a == null) {
+            if (bad == null) { out.println(USAGE); return OK }
+            err.println(bad); err.println(); err.println(USAGE); return STOPPED
+        }
+        if (!a.input.isFile) { err.println("Not found: ${a.input.path}"); return STOPPED }
+        val outDir = a.out ?: a.input.parentFile ?: File(".").absoluteFile
+        if (!outDir.isDirectory && !outDir.mkdirs()) { err.println("Cannot make the folder ${outDir.path}"); return STOPPED }
+        val logFile = File(outDir, LOG)
+        fun line(text: String) { out.println(text); runCatching { logFile.appendText(text + "\n") } }
+        fun fail(reason: String, code: Int): Int { err.println("FAILED $reason"); runCatching { logFile.appendText("FAILED $reason\n") }; return code }
+        val previousHome = System.getProperty(AppDirs.HOME_OVERRIDE_PROPERTY)
+        var app: KoinApplication? = null
+        try {
+            System.setProperty(AppDirs.HOME_OVERRIDE_PROPERTY, a.home.path)
+            val koin = koinApplication { modules(desktopModule(), uiModule, aiModule) }.also { app = it }.koin
+            line("UNPACK ${a.input.path} -> ${outDir.path}")
+            val folder = when (val r = runBlocking { JvmRenderPackages().unpack(a.input.path, outDir.path) }) {
+                is PlatformResult.Ok -> r.value.singleOrNull() ?: return fail("The package must hold one project.", STOPPED)
+                is PlatformResult.Failed -> return fail(r.reason, STOPPED)
+                is PlatformResult.Unsupported -> return fail(r.reason, STOPPED)
+            }
+            val dir = File(outDir, folder.folder)
+            sound(a.input, folder.original, dir)
+            line("PROJECT ${dir.path}")
+            val name = a.input.name.removeSuffix(".zip")
+            val vm = VmRun(koin.get(), koin.get(), koin.get(), JvmRenderPackages(), koin.getOrNull<io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranscribeModel>()
+                ?.let { VmRun.transcribeWith(it) }, app = koin.getOrNull<AppInfo>()?.version.orEmpty(), peakMemory = ::peakMemory)
+            return when (val r = runBlocking { vm.run(dir.path.replace('\\', '/'), outDir.path.replace('\\', '/'), name, a.lang, a.model, ::line) }) {
+                is VmRun.Result.Done -> { r.srt?.let { line("SRT $it") }; line("OUTPUT ${r.back}"); OK }
+                is VmRun.Result.Stopped -> fail(r.reason, STOPPED)
+                is VmRun.Result.Failed -> fail(r.reason, FAILED)
+            }
+        } catch (e: Exception) {
+            return fail("${e::class.simpleName}: ${e.message}", FAILED)
+        } finally {
+            app?.let { stopBackgroundWork(it.koin); it.close() }
+            if (previousHome == null) System.clearProperty(AppDirs.HOME_OVERRIDE_PROPERTY) else System.setProperty(AppDirs.HOME_OVERRIDE_PROPERTY, previousHome)
+        }
+    }
+
+    /** Sound in package: opening leaves it out of a project, so the VM takes it from the zip ([original] = its folder there). */
+    private fun sound(zip: File, original: String, dir: File) {
+        ZipFile(zip).use { z ->
+            val entry = z.getEntry("${original.trimEnd('/')}/${PackageFile.SOUND}") ?: return
+            z.getInputStream(entry).use { Files.copy(it, File(dir, PackageFile.SOUND).toPath(), StandardCopyOption.REPLACE_EXISTING) }
+        }
+    }
+
+    /** Linux: the process's peak resident memory (`VmHWM`); null elsewhere. */
+    private fun peakMemory(): String? = runCatching {
+        File("/proc/self/status").readLines().firstOrNull { it.startsWith("VmHWM:") }?.substringAfter(':')?.trim()
+    }.getOrNull()
+}

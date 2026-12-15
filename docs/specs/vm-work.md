@@ -28,7 +28,8 @@ in [DECISIONS.md](../DECISIONS.md#jobs-and-rendering). Facts below were checked 
 4. Linux ships only as `autoflow_<version>_amd64.deb`, and `llama-tts` is pinned for linux-x64 and
    windows-x64 only. The VM must be x64.
 5. Headless mode only renders: `--render` runs `PackageRenderer.render`. No job runner for transcribe,
-   translate or speak, no model download; `--home` defaults to a folder in `--out`.
+   translate or speak, no model download; `--home` defaults to a folder in `--out`. Now `--run`
+   transcribes too.
 6. Packages carry no sound and no voice-removal output: `RenderPackage` skips `exports/`, `inbox/`,
    `packages/`, every `.cache/` and the left-out videos.
 7. Opening a package never replaced a project: `ProjectZip` lands it as `Name (restored)` with the same

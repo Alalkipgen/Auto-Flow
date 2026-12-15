@@ -322,8 +322,23 @@ button. A headless render of a project saved after its `render.json` uses the pr
 are no lines, `SPEAK` once the script is approved and a line has no current take, `RENDER` when every
 line has one, none while lines wait for translation or approval. When the VM transcribes, the package
 carries the video's sound as `sound.flac` (Sound in package, `render.json` `sound`); a project never
-keeps or packs its own. A `.ts` rewrapped at import keeps
-its size as `originalSizeBytes`, so the owner's own `.ts` is accepted too and rewrapped on the way in.
+keeps or packs its own. A `.ts` rewrapped at import keeps its size as `originalSizeBytes`, so the
+owner's own `.ts` is accepted too and rewrapped on the way in.
+
+**VM run** (`VmRunCommand`, `VmRun`) runs a Package for VM's next stage without the window:
+
+```
+AutoFlow --run <package.zip> --home <folder> [--out <folder>] [--lang <code>] [--model <id>]
+```
+
+It unpacks the package into `--out` with its sound, opens the project with `--home` as the app
+folder, and runs the stage with the screens' own job. Transcribe runs the Quick run's on-device
+transcribe (its language and model unless `--lang` / `--model`) with the video's record pointed at
+`sound.flac` (lead 0; size and length stay, so the work key and Resume match), then points it back.
+It writes `<name>-back.zip` (Config only, no sound, the phone's `packedFrom`, `run` cleared, this
+app's version, `run.log` with stage, model, time and peak memory) and `<name>.srt` with the original
+lines. Exit 0 done (`OUTPUT <path>`), 1 failed, 2 bad arguments or a gate (missing models, a sound not
+from the video, a stage this app does not run on a VM yet).
 
 Exit codes: 0 done (the file is printed as `OUTPUT <path>`), 1 the render failed (`FAILED …`), 2 bad
 arguments or not a package. It needs only ffmpeg and no key; it uses its own app folder. The Linux
