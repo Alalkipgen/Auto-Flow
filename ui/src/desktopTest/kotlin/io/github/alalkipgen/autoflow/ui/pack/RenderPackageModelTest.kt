@@ -94,7 +94,7 @@ class RenderPackageModelTest {
 
     @Test
     fun packWritesTheChoicesTheFontAndTheFixesIntoExports() = runBlocking {
-        open()
+        val opened = open()
         settingsFont()
         val model = model()
         model.pack(RenderPlan(mode = Mode.SUBTITLES, look = "BOXED", text = "BURMESE", lines = 2, length = "LONG"))
@@ -118,7 +118,26 @@ class RenderPackageModelTest {
             assertEquals("0.4.2 (test)", plan.app)
             assertEquals(fontEntry.removePrefix("Film.autoflow/"), plan.font)
             assertEquals(listOf(LexiconEntry("AI", "အေအိုင်")), plan.lexicon)
+            assertEquals(PackedFrom(opened.project.id, opened.project.updatedAt), plan.packedFrom)
         }
+    }
+
+    /** A project saved after packing (a VM run, an edit) renders its own doc; an older app's plan keeps the package's. */
+    @Test
+    fun aProjectSavedAfterPackingDropsThePackagesDoc() {
+        val packedAt = kotlin.time.Instant.parse("2026-12-14T10:00:00Z")
+        val doc = io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc(source = "srt", nextId = 1, cues = emptyList())
+        val plan = RenderPlan(mode = Mode.DUBBING, docVersion = "st_0123456789ab", doc = doc, size = "MEDIUM",
+            packedFrom = PackedFrom("p1", packedAt))
+        assertEquals(plan, fresh(plan, packedAt), "the project as packed")
+        assertEquals(plan, fresh(plan, null), "a save time that cannot be read")
+        val later = fresh(plan, packedAt + kotlin.time.Duration.parse("1s"))
+        assertNull(later.doc)
+        assertNull(later.docVersion)
+        assertEquals("MEDIUM", later.size, "the other choices stay")
+        val old = plan.copy(packedFrom = null)
+        assertEquals(old, fresh(old, packedAt + kotlin.time.Duration.parse("1s")))
+        assertFalse("packedFrom" in CoreJson.encodeToString(RenderPlan.serializer(), old), "written only when set")
     }
 
     /** A package that fails part way, or is stopped, never leaves Make package waiting. */

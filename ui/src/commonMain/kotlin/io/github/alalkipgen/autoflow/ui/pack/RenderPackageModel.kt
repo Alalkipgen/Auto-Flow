@@ -29,7 +29,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlin.time.Instant
 
 /**
  * `render.json` of a render package: the choices of the export screen that are not saved in the project
@@ -63,6 +67,10 @@ data class RenderPlan(
     val lexicon: List<LexiconEntry> = emptyList(),
     /** Config only: the videos left out, which opening the package asks for again ([ConfigOnly]). */
     val leftOut: List<LeftOutVideo> = emptyList(),
+    /** The project as it was packed; a project saved later renders its own doc ([PackageRenderer]). */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val packedFrom: PackedFrom? = null,
 ) {
     companion object {
         const val FORMAT = "autoflow-render"
@@ -94,6 +102,11 @@ data class RenderPlan(
         }.getOrNull()
     }
 }
+
+/** The project a package was made from: its id and the `updatedAt` of the `project.json` it holds. */
+@Serializable
+@SerialName("PackedFrom")
+data class PackedFrom(val projectId: String, val updatedAt: Instant)
 
 /** The Render package card's state for the project at [dir]. [progress] 0–1 while writing. */
 data class RenderPackageUi(val dir: String? = null, val busy: Boolean = false, val progress: Float = 0f, val zip: String? = null,
@@ -139,7 +152,8 @@ class RenderPackageModel(
         val run = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 val left = if (configOnly) ConfigOnly.plan(open.project, open.dir, fs, length) else ConfigOnly.Plan(emptySet(), emptyList())
-                val full = plan.copy(format = RenderPlan.FORMAT, app = app, font = fontPath, lexicon = lexicon().confirmed, leftOut = left.wanted)
+                val full = plan.copy(format = RenderPlan.FORMAT, app = app, font = fontPath, lexicon = lexicon().confirmed, leftOut = left.wanted,
+                    packedFrom = PackedFrom(open.project.id, open.project.updatedAt))
                 val extras = listOfNotNull(
                     PackageFile(RenderPlan.FILE, CoreJson.encodeToString(RenderPlan.serializer(), full).encodeToByteArray()),
                     font?.let { PackageFile(fontPath!!, it.bytes) },
