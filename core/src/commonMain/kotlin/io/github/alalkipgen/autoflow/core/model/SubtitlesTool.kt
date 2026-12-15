@@ -26,6 +26,10 @@ data class SourceVideo(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val originalSizeBytes: Long = 0,
+    /** The link Link import downloaded it from; null = a picked file. VM render can fetch the video by it. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val link: String? = null,
 )
 
 /** `project.subtitles` of a [Mode.SUBTITLES] project. */

@@ -255,8 +255,8 @@ feature gets its name here first.
 | One-trip dub | One unattended VM run from transcribe to render, after On-device translate passes (planned) | `docs/specs/vm-work.md` |
 | Open package over project | A package of an existing project replaces it (with a backup) or opens as a copy | `docs/specs/vm-work.md` |
 | Package from any step | Package for VM from every tool step, with the next stage to run | `docs/specs/vm-work.md` |
-| Sound in package | The left-out video's sound, aligned to the video and kept small, inside a package (planned) | `docs/specs/vm-work.md` |
-| VM run | `AutoFlow --run`: a package's next stages headless with the phone's jobs and rules (planned) | `docs/specs/vm-work.md` |
+| Sound in package | The left-out video's sound, aligned to the video and kept small, inside a package | `SourceSound`, `PackageSound`, `docs/specs/vm-work.md` |
+| VM run | `AutoFlow --run`: a package's next stages headless with the phone's jobs and rules | `VmRunCommand`, `VmRun`, `docs/specs/vm-work.md` |
 | VM render | The VM downloads the video, checks it is the same and renders (planned) | `docs/specs/vm-work.md` |
 | Artifact store | Every artifact by content hash with a sidecar `.meta.json` | `ArtifactStore` |
 | Project storage and backup | Where projects live on each platform, and backup / restore as a zip | `ProjectBackup`, `AppDirs` |
