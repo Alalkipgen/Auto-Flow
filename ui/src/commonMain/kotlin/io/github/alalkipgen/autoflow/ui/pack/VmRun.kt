@@ -77,7 +77,7 @@ class VmRun(
         // Render after speak or as the stage: the video first (a gate when it is not the project's), then the export.
         suspend fun renderNow(r: VmRender): Result? = when (val x = r.render(dir)) {
             is PackageRenderResult.Done -> { made = x.output; log("RENDERED ${x.output}"); null }
-            is PackageRenderResult.Failed -> Result.Failed(x.reason)
+            is PackageRenderResult.Failed -> if (x.blocked) Result.Stopped(x.reason) else Result.Failed(x.reason)
         }
         when (stage) {
             VmStage.TRANSCRIBE -> transcribe(dir, plan, lang ?: quick?.lang, m)?.let { return it }
@@ -210,7 +210,7 @@ interface VmRender {
 sealed interface VmVideo {
     /** In the project (it was there, or a given or fetched copy passed the check). */
     data object There : VmVideo
-    /** No video given and none to fetch: [reason] says how to give it. */
+    /** No video given and none to fetch, or what render needs is not here (voice removal): [reason] says how. */
     data class Missing(val reason: String) : VmVideo
     /** A given or fetched video is not the project's: [reason]. */
     data class Refused(val reason: String) : VmVideo

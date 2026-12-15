@@ -171,6 +171,11 @@ class VmRunTest {
         unpacked(run = "RENDER")
         val stop = assertIs<VmRun.Result.Stopped>(vm(r = render(VmVideo.Missing("give it with --source"))).run(dir, out, "Film"))
         assertEquals("give it with --source", stop.reason)
+        val gate = object : VmRender {
+            override suspend fun video(dir: String) = VmVideo.There
+            override suspend fun render(dir: String) = PackageRenderResult.Failed("2 lines are too long", blocked = true)
+        }
+        assertEquals("2 lines are too long", assertIs<VmRun.Result.Stopped>(vm(r = gate).run(dir, out, "Film"), "a gate before render: exit 2").reason)
     }
 
     @Test

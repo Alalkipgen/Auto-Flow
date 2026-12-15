@@ -349,7 +349,9 @@ import at the phone video's picture height (`VmLinkVideo`, kept in `--home/video
 that is not the same file passes the copy check (`VmCopyCheck`: the same picture size, length within
 ±1 s, and `SoundMatch` finds the package's `sound.flac` within one frame of the copy's sound on five
 20 s spans) and renders with its own size, length and lead; the return keeps the phone's record.
-Then the same export as `--render`; without a video, speak returns its takes (`run.log`
+Then the same export as `--render`; Remove the original voices renders only with voice removal in
+`--home` (`AutoFlow --fetch-models remove`), never as Lower, and a take too long for its line stops
+it like any gate (`PackageRenderResult.Failed.blocked`); without a video, speak returns its takes (`run.log`
 says render skipped) and a render stage stops. The finished video stays in `--out` (`VIDEO <path>`);
 the return leaves it out. The Package for VM dialog asks the same
 before a package that starts at speak (`RenderPackageModel.vmVoice`): a Gemini voice keeps Make off,
@@ -359,8 +361,8 @@ model or voices, time and peak memory) and, after transcribe, `<name>.srt` with 
 from the video, a video that is not the project's, no video for a render stage). On the phone, Open package refuses a
 package whose project format is newer than this app reads before anything is unpacked, and Open
 package over project says when another app version made it (`PackageOver.otherApp`). `--run` never downloads:
-`AutoFlow --fetch-models transcribe|speak --home <folder> [--lang] [--model]` fetches the speech model
-and Silero VAD, or an on-device voice and its lexicon, into that home first (the app's own pinned download; exit 0 ready, 1 failed, 2 bad
+`AutoFlow --fetch-models transcribe|speak|remove --home <folder> [--lang] [--model]` fetches the
+speech model and Silero VAD, an on-device voice and its lexicon, or voice removal, into that home first (the app's own pinned download; exit 0 ready, 1 failed, 2 bad
 arguments or not for this computer).
 
 Exit codes: 0 done (the file is printed as `OUTPUT <path>`), 1 the render failed (`FAILED …`), 2 bad
