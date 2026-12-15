@@ -37,6 +37,7 @@ class VmRunCommandTest {
         val (a, bad) = VmRunCommand.parse(listOf("--run", "p.zip", "--home", "h", "--out", "o", "--lang", "my", "--model", "nara"))
         assertNull(bad)
         assertEquals(VmRunCommand.Args(File("p.zip").absoluteFile, File("h").absoluteFile, File("o").absoluteFile, "my", "nara"), a)
+        assertEquals(File("v.mp4").absoluteFile, VmRunCommand.parse(listOf("--run", "p.zip", "--home", "h", "--source", "v.mp4")).first?.source)
         assertEquals("--home is needed: the folder with the on-device models.", VmRunCommand.parse(listOf("--run", "p.zip")).second)
         assertEquals("--out needs a value.", VmRunCommand.parse(listOf("--run", "p.zip", "--home", "h", "--out")).second)
         assertTrue(VmRunCommand.parse(listOf("--run", "p.zip", "q.zip", "--home", "h")).second!!.startsWith("Unknown argument"))
