@@ -31,6 +31,7 @@ import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.projects.CurrentProject
 import io.github.alalkipgen.autoflow.ui.projects.DashboardModel
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
+import io.github.alalkipgen.autoflow.ui.projects.PackageOver
 import io.github.alalkipgen.autoflow.ui.projects.ProjectIndex
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import io.github.alalkipgen.autoflow.ui.settings.FakePicker
@@ -227,6 +228,45 @@ class RenderPackageModelTest {
         assertEquals(listOf("movie.mp4"), File("$dir/source").list()!!.toList())
         assertEquals(opened.project.id, current.state.value?.project?.id)
         assertTrue(File("$dir/project.json.bak").isFile)
+    }
+
+    /** A VM's return from another app version says so before Replace; a newer project format is refused before unpacking. */
+    @Test
+    fun aPackageFromAnotherVersionSaysSoAndANewerFormatIsRefused() = runBlocking {
+        val opened = open()
+        index.record(dir, opened.project)
+        val zip = packed(configOnly = true)
+        fun dash(app: String, zip: String) = DashboardModel(fs, store, index, settings, FakePicker(folder = "$root/projects", files = listOf(zip)), current,
+            packages = JvmRenderPackages(), app = app)
+        val other = dash("0.5.0", zip)
+        assertFalse(other.openPackage())
+        assertEquals("0.4.2 (test)", assertNotNull(other.packageOver.value).otherApp)
+        val same = dash("0.4.2 (test)", zip)
+        assertFalse(same.openPackage())
+        assertNull(assertNotNull(same.packageOver.value).otherApp)
+        // The same package with a project.json from a newer format.
+        val newer = "$root/newer.zip"
+        java.util.zip.ZipFile(zip).use { z -> java.util.zip.ZipOutputStream(File(newer).outputStream()).use { out ->
+            for (e in z.entries()) {
+                out.putNextEntry(java.util.zip.ZipEntry(e.name))
+                val bytes = z.getInputStream(e).readBytes()
+                out.write(if (e.name.endsWith("/project.json")) bytes.decodeToString().replace(Regex("\"schemaVersion\"\\s*:\\s*\\d+"), "\"schemaVersion\": 99").encodeToByteArray() else bytes)
+                out.closeEntry()
+            }
+        } }
+        val refused = dash("0.4.2 (test)", newer)
+        assertFalse(refused.openPackage())
+        assertEquals(UiText.PACKAGE_NEWER, refused.state.value.notice?.key)
+        assertNull(refused.packageOver.value, "nothing asked, nothing unpacked")
+        assertEquals(listOf("Film.autoflow"), projectFolders())
+    }
+
+    @Test
+    fun theOverDialogSaysWhichVersionMadeThePackage() = runComposeUiTest {
+        val o = PackageOver("p.zip", root, dir, "Film.autoflow", changed = false, wanted = emptyList(), otherApp = "0.5.0")
+        setContent { PackageOverDialog(o, {}, {}, {}) }
+        onNodeWithTag("package-over-app").assertExists()
+        onNodeWithText(UiNotice(UiText.PACKAGE_OTHER_APP, "app" to "0.5.0").text(UiLanguage.ENGLISH), substring = true).assertExists()
     }
 
     /** A project saved after packing is a conflict: the dialog says so, and Open as copy keeps both. */

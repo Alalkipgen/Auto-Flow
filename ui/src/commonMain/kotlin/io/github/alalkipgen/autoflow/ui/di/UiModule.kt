@@ -103,7 +103,7 @@ val uiModule = module {
                     (storyboard()?.takeIf { it.running != null }?.let { job ->
                         (job.gemini?.dir ?: current.state.value?.dir)?.let(index::canonical) == key
                     } == true)
-            }, packages = getOrNull(), library = get(),
+            }, packages = getOrNull(), library = get(), app = getOrNull<io.github.alalkipgen.autoflow.ui.settings.AppInfo>()?.version.orEmpty(),
             // Remove the original voices is a new dub's default where on-device voice removal is offered.
             newDubOriginal = {
                 if (getOrNull<io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals>()?.models.isNullOrEmpty()) io.github.alalkipgen.autoflow.core.model.DubOriginal()

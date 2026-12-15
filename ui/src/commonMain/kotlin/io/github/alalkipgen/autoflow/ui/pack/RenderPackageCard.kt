@@ -120,6 +120,7 @@ fun PackageVideosDialog(v: PackageVideos, onChoose: () -> Unit, onCancel: () -> 
 /**
  * Open package over project: the package's project is already here. Replace it (its video and artifacts stay) or open
  * the package as a copy; when the project here changed after packing, that is said and Open as copy is the main button.
+ * A package made by another app version (a VM's return) says so.
  */
 @Composable
 fun PackageOverDialog(o: PackageOver, onReplace: () -> Unit, onCopy: () -> Unit, onCancel: () -> Unit) {
@@ -129,6 +130,8 @@ fun PackageOverDialog(o: PackageOver, onReplace: () -> Unit, onCopy: () -> Unit,
         AfText(My.breakSyllables(UiNotice(UiText.PACKAGE_OVER_TEXT, "name" to o.name).text(language)), muted = true)
         if (o.changed) GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.PACKAGE_OVER_CHANGED)), AutoFlowColors.Amber,
             textModifier = Modifier.testTag("package-over-changed"))
+        o.otherApp?.let { GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(UiNotice(UiText.PACKAGE_OTHER_APP, "app" to it).text(language)),
+            AutoFlowColors.Amber, textModifier = Modifier.testTag("package-over-app")) }
         o.problem?.let { GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(it.text(language)), AutoFlowColors.Amber,
             textModifier = Modifier.testTag("package-over-problem")) }
         val replace = GlassDialogAction(tr(UiText.PACKAGE_REPLACE), onReplace, if (o.changed) ButtonKind.Secondary else ButtonKind.Primary,

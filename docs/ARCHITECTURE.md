@@ -342,7 +342,9 @@ before a package that starts at speak (`RenderPackageModel.vmVoice`): a Gemini v
 and My voice waits for "The VM has my clip". It writes `<name>-back.zip` (Config only, no
 sound, the takes, the phone's `packedFrom`, `run` cleared, this app's version, `run.log` with stage,
 model or voices, time and peak memory) and, after transcribe, `<name>.srt` with the original lines. Exit 0 done (`OUTPUT <path>`), 1 failed, 2 bad arguments or a gate (missing models, a sound not
-from the video, a stage this app does not run on a VM yet). `--run` never downloads:
+from the video, a stage this app does not run on a VM yet). On the phone, Open package refuses a
+package whose project format is newer than this app reads before anything is unpacked, and Open
+package over project says when another app version made it (`PackageOver.otherApp`). `--run` never downloads:
 `AutoFlow --fetch-models transcribe|speak --home <folder> [--lang] [--model]` fetches the speech model
 and Silero VAD, or an on-device voice and its lexicon, into that home first (the app's own pinned download; exit 0 ready, 1 failed, 2 bad
 arguments or not for this computer).
