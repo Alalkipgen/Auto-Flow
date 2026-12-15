@@ -25,6 +25,20 @@ object SourceSound {
      */
     fun readMs(ms: Long, leadMs: Long): Long = ms + maxOf(0L, -leadMs)
 
+    /** `-af` [ALIGN] for a sound that does not start with its picture; nothing for one that does (its samples start at zero). */
+    fun align(leadMs: Long): List<String> = if (leadMs != 0L) listOf("-af", ALIGN) else emptyList()
+
+    /**
+     * Sound in package: ffmpeg arguments that write [video]'s first sound track to [out] as [PACKAGE_RATE] Hz mono FLAC,
+     * read as transcribe reads it ([input], [ALIGN]). Its zero is the picture's zero, so it is read with lead 0.
+     */
+    fun packageArgs(video: String, out: String, leadMs: Long): List<String> =
+        listOf("-hide_banner", "-y", "-nostdin") + input(leadMs) + listOf("-i", video, "-map", "0:a:0", "-vn", "-af", ALIGN,
+            "-ac", "1", "-ar", PACKAGE_RATE.toString(), "-c:a", "flac", "-f", "flac", out)
+
+    /** What on-device transcribe and Find speakers read. */
+    const val PACKAGE_RATE = 16_000
+
     /**
      * MPEG-TS and MPEG-PS ([MediaInfo.container][io.github.alalkipgen.autoflow.media.probe.MediaInfo.container]
      * `mpegts`, `mpeg`): a command that reads only such a file's sound starts the file at its first sound, so a sound

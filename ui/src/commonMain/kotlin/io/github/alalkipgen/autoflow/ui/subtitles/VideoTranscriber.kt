@@ -107,7 +107,7 @@ class VideoTranscriber(
     /** The chunks of [video] in project [dir]; pauses that cannot be found give hard cuts with overlap (still ≤ max). */
     suspend fun plan(dir: String, video: SourceVideo): Plan {
         val t = config.transcribe
-        val found = (pauses ?: ::findPauses)(video.file, dir).orEmpty()
+        val found = (pauses ?: { f, d -> findPauses(f, d, video.audioLeadMs) })(video.file, dir).orEmpty()
         return Plan(MediaChunks.plan(video.durationMs, found, t.chunkMaxMs, t.silenceWindowMs, t.overlapMs))
     }
 
@@ -293,12 +293,12 @@ class VideoTranscriber(
      * The pauses of the sound ([PauseFinder]): `silence.mode` fixed = `silencedetect` at −35 dB, 0.4 s;
      * adaptive = the floor measured from this sound, its scratch in `.cache`. Null when ffmpeg is missing or fails.
      */
-    private suspend fun findPauses(file: String, dir: String): List<MediaChunks.Pause>? = withContext(Dispatchers.Default) {
+    private suspend fun findPauses(file: String, dir: String, leadMs: Long): List<MediaChunks.Pause>? = withContext(Dispatchers.Default) {
         val runner = media?.runner ?: return@withContext null
         val ffmpeg = media.ffmpeg() ?: return@withContext null
         val cache = joinPath(dir, ProjectSession.CACHE_DIR)
         if (config.silence.adaptive) runCatching { fs.createDirectories(cache) }
-        val found = PauseFinder(runner, ffmpeg, fs).find(file, dir, cache, PAUSE_TIMEOUT_MS, config.silence, PAUSE_DB, PAUSE_MS)
+        val found = PauseFinder(runner, ffmpeg, fs).find(file, dir, cache, PAUSE_TIMEOUT_MS, config.silence, PAUSE_DB, PAUSE_MS, leadMs)
             ?: return@withContext null
         found.pauses.map { s -> MediaChunks.Pause((s.start * 1000).toLong(), ((s.end ?: Double.MAX_VALUE / 2000) * 1000).toLong()) }
     }
