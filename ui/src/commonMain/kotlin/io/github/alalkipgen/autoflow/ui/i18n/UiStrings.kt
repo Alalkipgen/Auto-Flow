@@ -2362,6 +2362,11 @@ enum class UiText(val en: String, val my: String?) {
     PACKAGE_VM_NOTHING("Nothing for the VM yet: translate and approve the script here first.",
         "VM အတွက် လုပ်စရာ မရှိသေးဘူး: ဒီမှာ ဘာသာပြန်ပြီး script ကို အရင် အတည်ပြုပါ။"),
     PACKAGE_VM_MAKE("Make package", "Package လုပ်မယ်"),
+    PACKAGE_VM_VOICE_KEY("The VM cannot speak with a Gemini voice: it has no key. Pick an Edge or On-device voice in Voice, then make the package.",
+        "VM မှာ key မရှိလို့ Gemini အသံနဲ့ မပြောနိုင်ဘူး။ Voice မှာ Edge (သို့) On-device အသံ ရွေးပြီးမှ package လုပ်ပါ။"),
+    PACKAGE_VM_MY_VOICE("My voice speaks on the VM only with your clip there. Copy it to the VM first, or pick another voice.",
+        "ကိုယ့်အသံ က VM မှာ သင့် clip ရှိမှ ပြောနိုင်တယ်။ VM ထဲ အရင်ကူးထားပါ (သို့) တခြားအသံ ရွေးပါ။"),
+    PACKAGE_VM_MY_CLIP("The VM has my clip", "VM မှာ ကိုယ့် clip ရှိတယ်"),
     PACKAGE_VM_NO_SOUND("The video's sound could not be written for the VM, so no package was made. Check that ffmpeg works and the video has sound.",
         "VM အတွက် ဗီဒီယိုရဲ့ အသံကို မထုတ်နိုင်လို့ package မလုပ်ရသေးဘူး။ ffmpeg အလုပ်လုပ်လား၊ ဗီဒီယိုမှာ အသံပါလား စစ်ပါ။"),
     // Home (DESIGN.md): greeting, hero, "All ›" links, Resume and the create / tool tile captions.

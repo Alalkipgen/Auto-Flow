@@ -337,7 +337,9 @@ transcribe (its language and model unless `--lang` / `--model`) with the video's
 `sound.flac` (lead 0; size and length stay, so the work key and Resume match), then points it back.
 Speak runs Speak's Start (`DubVoiceModel`, the same DUB_TTS job) for every line without a current
 take, only with voices a VM runs (`VmRun.refused`): Edge, an on-device voice in `--home`, My voice
-only where its clip is; a Gemini voice stops at a gate. It writes `<name>-back.zip` (Config only, no
+only where its clip is; a Gemini voice stops at a gate. The Package for VM dialog asks the same
+before a package that starts at speak (`RenderPackageModel.vmVoice`): a Gemini voice keeps Make off,
+and My voice waits for "The VM has my clip". It writes `<name>-back.zip` (Config only, no
 sound, the takes, the phone's `packedFrom`, `run` cleared, this app's version, `run.log` with stage,
 model or voices, time and peak memory) and, after transcribe, `<name>.srt` with the original lines. Exit 0 done (`OUTPUT <path>`), 1 failed, 2 bad arguments or a gate (missing models, a sound not
 from the video, a stage this app does not run on a VM yet). `--run` never downloads:

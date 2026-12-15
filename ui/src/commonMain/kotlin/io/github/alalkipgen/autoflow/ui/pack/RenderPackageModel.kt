@@ -223,6 +223,25 @@ class RenderPackageModel(
         VmStage.next(p.subtitles?.video?.durationMs, limitMs, p.dubbing, doc, lexicon())
     }
 
+    /**
+     * Package for VM: why the VM could not speak with the open project's voices ([VmRun.refused] on the phone's side), or
+     * null. A Gemini voice needs a key a VM run does not use; My voice only when the owner says the VM has his clip
+     * ([myClip]). Only a package that starts at speak asks.
+     */
+    fun vmVoice(stage: VmStage?, myClip: Boolean): UiText? {
+        if (stage != VmStage.SPEAK) return null
+        val voices = VmRun.voicesOf(session.open?.project?.dubbing)
+        return when {
+            voices.any { !io.github.alalkipgen.autoflow.ui.voice.freeVoice(it) } -> UiText.PACKAGE_VM_VOICE_KEY
+            !myClip && voices.any { io.github.alalkipgen.autoflow.ui.voice.OnDeviceVoices.isClone(it) } -> UiText.PACKAGE_VM_MY_VOICE
+            else -> null
+        }
+    }
+
+    /** Package for VM: the package starts at speak and a line speaks with My voice, so the dialog asks about the clip. */
+    fun vmMyVoice(stage: VmStage?): Boolean =
+        stage == VmStage.SPEAK && VmRun.voicesOf(session.open?.project?.dubbing).any { io.github.alalkipgen.autoflow.ui.voice.OnDeviceVoices.isClone(it) }
+
     /** Package for VM: a Config only package whose `render.json` names the stage the VM starts at. */
     fun packForVm(plan: RenderPlan, stage: VmStage?) = pack(plan.copy(run = stage?.name), configOnly = true)
 

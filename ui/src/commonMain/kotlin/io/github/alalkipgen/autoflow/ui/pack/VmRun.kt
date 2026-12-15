@@ -5,6 +5,7 @@ import io.github.alalkipgen.autoflow.core.dubbing.VmStage
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.joinPath
 import io.github.alalkipgen.autoflow.core.model.CoreJson
+import io.github.alalkipgen.autoflow.core.model.DubbingTool
 import io.github.alalkipgen.autoflow.core.recap.AiJobKind
 import io.github.alalkipgen.autoflow.core.recap.VoiceLock
 import io.github.alalkipgen.autoflow.core.model.SourceVideo
@@ -109,10 +110,7 @@ class VmRun(
         }
     }
 
-    /** The project's voices: its lock and each speaker's. */
-    private fun voices(dir: String): List<VoiceLock> = session.projectAt(dir)?.dubbing?.let { d ->
-        (listOfNotNull(d.lock) + d.speakers.mapNotNull { it.voice }).distinct()
-    }.orEmpty()
+    private fun voices(dir: String): List<VoiceLock> = voicesOf(session.projectAt(dir)?.dubbing)
 
     private fun point(dir: String, id: String, video: SourceVideo): Boolean =
         session.update(dir, id) { p -> p.copy(subtitles = p.subtitles?.copy(video = video)) } is CoreResult.Ok
@@ -131,6 +129,10 @@ class VmRun(
             val text = notice.text(UiLanguage.ENGLISH) + if (gate) " Fetch them with --fetch-models transcribe --home <the same folder>." else ""
             if (gate) Result.Stopped(text) else Result.Failed(text)
         }
+
+        /** A project's voices: its lock and each speaker's. */
+        fun voicesOf(tool: DubbingTool?): List<VoiceLock> =
+            tool?.let { d -> (listOfNotNull(d.lock) + d.speakers.mapNotNull { it.voice }).distinct() }.orEmpty()
 
         /**
          * Why a VM cannot speak with [voices], or null: a Gemini voice needs a key a VM run does not use; an on-device one
