@@ -5,6 +5,8 @@ import io.github.alalkipgen.autoflow.core.dubbing.VmStage
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.joinPath
 import io.github.alalkipgen.autoflow.core.model.CoreJson
+import io.github.alalkipgen.autoflow.core.recap.AiJobKind
+import io.github.alalkipgen.autoflow.core.recap.VoiceLock
 import io.github.alalkipgen.autoflow.core.model.SourceVideo
 import io.github.alalkipgen.autoflow.core.subtitles.MediaTranscribeRequest
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleExport
@@ -12,6 +14,7 @@ import io.github.alalkipgen.autoflow.core.subtitles.TextChoice
 import io.github.alalkipgen.autoflow.platform.PackageFile
 import io.github.alalkipgen.autoflow.platform.PlatformResult
 import io.github.alalkipgen.autoflow.platform.RenderPackages
+import io.github.alalkipgen.autoflow.ui.dubbing.DubVoiceModel
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.projects.DashboardModel
@@ -19,13 +22,16 @@ import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranscribeModel
 import io.github.alalkipgen.autoflow.ui.subtitles.SubtitleVersions
 import io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber
+import io.github.alalkipgen.autoflow.ui.voice.EdgeVoices
+import io.github.alalkipgen.autoflow.ui.voice.OnDeviceVoices
 import kotlin.time.Clock
 
 /**
  * VM run: a Package for VM's next stage on a computer without the window, with the same jobs and rules as the screens,
  * then the return package (`<name>-back.zip`, Config only, no sound) for Open package over project on the phone. Runs
- * transcribe today: on device, from the package's sound (Sound in package), with the video's record kept, so its work
- * key and Resume match the phone's. The original lines also go out as `<name>.srt`, and `run.log` rides along.
+ * transcribe on device, from the package's sound (Sound in package), with the video's record kept, so its work key and
+ * Resume match the phone's (the original lines also go out as `<name>.srt`); and speak, with the project's voices when a
+ * VM can run them (Edge, On-device in `--home`). `run.log` rides along.
  */
 class VmRun(
     private val dashboard: DashboardModel,
@@ -34,6 +40,8 @@ class VmRun(
     private val packages: RenderPackages,
     /** On-device transcribe of the open project ([transcribeWith]); null = not in this build. */
     private val transcribe: VmTranscribe?,
+    /** Speak of the open project ([speakWith]); null = not in this build. */
+    private val speak: VmSpeak?,
     private val app: String,
     private val clock: Clock = Clock.System,
     /** Peak memory of this run for `run.log` (Linux: VmHWM), or null. */
@@ -61,14 +69,16 @@ class VmRun(
         val m = model ?: quick?.model
         when (stage) {
             VmStage.TRANSCRIBE -> transcribe(dir, plan, lang ?: quick?.lang, m)?.let { return it }
-            VmStage.SPEAK, VmStage.RENDER -> return Result.Stopped("This version of the app runs only transcribe on a VM; $stage is not here yet.")
+            VmStage.SPEAK -> (speak ?: return Result.Stopped("Speak is not available in this build.")).run(dir)?.let { return it }
+            VmStage.RENDER -> return Result.Stopped("This version of the app runs transcribe and speak on a VM; render is not here yet.")
         }
-        val how = m?.takeIf { it.isNotEmpty() } ?: "the language's own"
-        val runLog = listOfNotNull("stage $stage", "model $how", "time ${(clock.now() - started).inWholeSeconds} s",
+        val how = if (stage == VmStage.SPEAK) "voice ${voices(dir).joinToString { "${it.provider} ${it.model} ${it.voice}" }}"
+            else "model ${m?.takeIf { it.isNotEmpty() } ?: "the language's own"}"
+        val runLog = listOfNotNull("stage $stage", how, "time ${(clock.now() - started).inWholeSeconds} s",
             peakMemory()?.let { "peak memory $it" }, "app $app").joinToString("\n", postfix = "\n")
         log(runLog.trimEnd().lines().joinToString("\n") { "RUN $it" })
         val project = session.projectAt(dir) ?: return Result.Failed("Cannot read the project in $dir.")
-        val doc = project.subtitles?.current?.let { SubtitleVersions(session, fs, clock).read(dir, it) }
+        val doc = project.subtitles?.current?.takeIf { stage == VmStage.TRANSCRIBE }?.let { SubtitleVersions(session, fs, clock).read(dir, it) }
         val srt = doc?.let { joinPath(out, "$name.srt").also { path -> fs.writeDurably(path, SubtitleExport.srt(it, TextChoice.ORIGINAL).encodeToByteArray()) } }
         // The return: the phone's own packedFrom (Replace stays the main button there), no stage left, no sound.
         val back = plan.copy(app = app, run = null, sound = null, doc = null, docVersion = null)
@@ -99,6 +109,11 @@ class VmRun(
         }
     }
 
+    /** The project's voices: its lock and each speaker's. */
+    private fun voices(dir: String): List<VoiceLock> = session.projectAt(dir)?.dubbing?.let { d ->
+        (listOfNotNull(d.lock) + d.speakers.mapNotNull { it.voice }).distinct()
+    }.orEmpty()
+
     private fun point(dir: String, id: String, video: SourceVideo): Boolean =
         session.update(dir, id) { p -> p.copy(subtitles = p.subtitles?.copy(video = video)) } is CoreResult.Ok
 
@@ -116,7 +131,42 @@ class VmRun(
             val text = notice.text(UiLanguage.ENGLISH) + if (gate) " Fetch them with --fetch-models transcribe --home <the same folder>." else ""
             if (gate) Result.Stopped(text) else Result.Failed(text)
         }
+
+        /**
+         * Why a VM cannot speak with [voices], or null: a Gemini voice needs a key a VM run does not use; an on-device one
+         * must be in `--home` ([ready]); My voice only where its clip is.
+         */
+        fun refused(voices: List<VoiceLock>, ready: (VoiceLock) -> Boolean): String? {
+            for (v in voices) when {
+                v.provider == EdgeVoices.PROVIDER -> Unit
+                v.provider != OnDeviceVoices.PROVIDER ->
+                    return "The voice ${v.voice} (${v.model}) needs a Gemini key, which a VM run does not use. Pick an Edge or On-device voice on the phone, then Package for VM again."
+                ready(v) -> Unit
+                OnDeviceVoices.isClone(v) -> return "My voice needs your clip on this computer; it is kept only on the device where you made it."
+                else -> return "The on-device voice ${v.voice} is not in --home. Fetch it with --fetch-models speak --model ${v.model} --home <the same folder>."
+            }
+            return null
+        }
+
+        /** Speak's Start with every line that has no current take (the same job as the screens); voices a VM cannot run stop at a gate. */
+        fun speakWith(v: DubVoiceModel, ready: (VoiceLock) -> Boolean) = VmSpeak { dir ->
+            v.ask()
+            val asked = v.state.value
+            val c = asked.confirm ?: return@VmSpeak if (asked.ok) null
+                else Result.Stopped(asked.notice?.text(UiLanguage.ENGLISH) ?: "There is nothing to speak.")
+            refused(c.voices, ready)?.let { v.dismiss(); return@VmSpeak Result.Stopped(it) }
+            v.start()?.join()
+            val s = v.state.value
+            if (s.ok) return@VmSpeak null
+            val job = v.jobs.value.lastOrNull { it.kind == AiJobKind.DUB_TTS && it.project == dir }
+            Result.Failed(job?.error ?: s.notice?.text(UiLanguage.ENGLISH) ?: "Speak did not finish.")
+        }
     }
+}
+
+/** Speaks the open project at `dir`; null = every line has its take, else why not. */
+fun interface VmSpeak {
+    suspend fun run(dir: String): VmRun.Result?
 }
 
 /** Transcribes the open project at `dir` on device; null = done, else why not. */

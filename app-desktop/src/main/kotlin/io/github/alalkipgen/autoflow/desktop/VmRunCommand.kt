@@ -14,6 +14,9 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.zip.ZipFile
 import io.github.alalkipgen.autoflow.ui.ondevice.ModelSetStatus
+import io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceModelSet
+import io.github.alalkipgen.autoflow.ui.ondevice.SpeechOnDevice
+import io.github.alalkipgen.autoflow.ui.ondevice.VoicesOnDevice
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.koin.core.KoinApplication
@@ -46,14 +49,15 @@ object VmRunCommand {
           --model  the on-device speech model (default: the one picked on the phone)
         Needs ffmpeg on PATH (Linux: sudo apt install ffmpeg).
 
-        Usage: AutoFlow --fetch-models transcribe --home <folder> [--lang <code>] [--model <id>]
+        Usage: AutoFlow --fetch-models transcribe|speak --home <folder> [--lang <code>] [--model <id>]
 
           Fetches the on-device models a run needs into --home (pinned SHA-256; a part fetched is kept).
           transcribe  the speech model of --lang (default: my) and Silero VAD
+          speak       the on-device voice --model (default: the best for --lang) and its lexicon
     """.trimIndent()
 
     /** What `--fetch-models` can fetch. */
-    val TASKS = listOf("transcribe")
+    val TASKS = listOf("transcribe", "speak")
 
     data class Args(val input: File, val home: File, val out: File?, val lang: String?, val model: String?)
 
@@ -108,7 +112,8 @@ object VmRunCommand {
             line("PROJECT ${dir.path}")
             val name = a.input.name.removeSuffix(".zip")
             val vm = VmRun(koin.get(), koin.get(), koin.get(), JvmRenderPackages(), koin.getOrNull<io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranscribeModel>()
-                ?.let { VmRun.transcribeWith(it) }, app = koin.getOrNull<AppInfo>()?.version.orEmpty(), peakMemory = ::peakMemory)
+                ?.let { VmRun.transcribeWith(it) }, koin.getOrNull<io.github.alalkipgen.autoflow.ui.dubbing.DubVoiceModel>()
+                ?.let { v -> VmRun.speakWith(v) { koin.getOrNull<VoicesOnDevice>()?.readyFor(it.model) == true } }, app = koin.getOrNull<AppInfo>()?.version.orEmpty(), peakMemory = ::peakMemory)
             return when (val r = runBlocking { vm.run(dir.path.replace('\\', '/'), outDir.path.replace('\\', '/'), name, a.lang, a.model, ::line) }) {
                 is VmRun.Result.Done -> { r.srt?.let { line("SRT $it") }; line("OUTPUT ${r.back}"); OK }
                 is VmRun.Result.Stopped -> fail(r.reason, STOPPED)
@@ -124,7 +129,7 @@ object VmRunCommand {
 
     /**
      * `--fetch-models <task> --home <folder> [--lang] [--model]`: the on-device models of [TASKS] into the home that `--run`
-     * uses (`--run` never downloads). Exit 0 here, 1 the download failed, 2 bad arguments or not for this computer.
+     * uses (`--run` never downloads): transcribe's speech model and VAD, or speak's voice and lexicon. Exit 0 here, 1 the download failed, 2 bad arguments or not for this computer.
      */
     fun fetch(args: List<String>, out: PrintStream = System.out, err: PrintStream = System.err): Int {
         val rest = args.drop(1)
@@ -137,10 +142,20 @@ object VmRunCommand {
         try {
             System.setProperty(AppDirs.HOME_OVERRIDE_PROPERTY, a.home.path)
             val koin = koinApplication { modules(desktopModule(), uiModule, aiModule) }.also { app = it }.koin
-            val speech = koin.getOrNull<io.github.alalkipgen.autoflow.ui.ondevice.SpeechOnDevice>()
             val lang = a.lang ?: "my"
-            if (speech == null || !speech.offers(lang)) { err.println("FAILED On-device transcribe of $lang is not offered on this computer."); return STOPPED }
-            speech.use(lang, a.model)
+            val speech: OnDeviceModelSet = if (task == "speak") {
+                val voices = koin.getOrNull<VoicesOnDevice>()
+                val id = a.model ?: voices?.choices(lang)?.firstOrNull()?.id
+                if (voices == null || id == null) { err.println("FAILED On-device voices for $lang are not offered on this computer."); return STOPPED }
+                voices.use(id)
+                if (voices.models.isEmpty()) { err.println("FAILED $id is not an on-device voice of this app."); return STOPPED }
+                voices
+            } else {
+                val s = koin.getOrNull<SpeechOnDevice>()
+                if (s == null || !s.offers(lang)) { err.println("FAILED On-device transcribe of $lang is not offered on this computer."); return STOPPED }
+                s.use(lang, a.model)
+                s
+            }
             if (speech.refresh() == ModelSetStatus.Ready) { out.println("READY ${speech.models.joinToString { it.id }}"); return OK }
             out.println("FETCH ${speech.models.joinToString { it.id }} -> ${a.home.path}")
             val job = speech.download()

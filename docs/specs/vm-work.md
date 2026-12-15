@@ -29,7 +29,7 @@ in [DECISIONS.md](../DECISIONS.md#jobs-and-rendering). Facts below were checked 
    windows-x64 only. The VM must be x64.
 5. Headless mode only renders: `--render` runs `PackageRenderer.render`. No job runner for transcribe,
    translate or speak, no model download; `--home` defaults to a folder in `--out`. Now `--run`
-   transcribes too.
+   transcribes and speaks too.
 6. Packages carry no sound and no voice-removal output: `RenderPackage` skips `exports/`, `inbox/`,
    `packages/`, every `.cache/` and the left-out videos.
 7. Opening a package never replaced a project: `ProjectZip` lands it as `Name (restored)` with the same

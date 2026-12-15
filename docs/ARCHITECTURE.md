@@ -335,12 +335,14 @@ It unpacks the package into `--out` with its sound, opens the project with `--ho
 folder, and runs the stage with the screens' own job. Transcribe runs the Quick run's on-device
 transcribe (its language and model unless `--lang` / `--model`) with the video's record pointed at
 `sound.flac` (lead 0; size and length stay, so the work key and Resume match), then points it back.
-It writes `<name>-back.zip` (Config only, no sound, the phone's `packedFrom`, `run` cleared, this
-app's version, `run.log` with stage, model, time and peak memory) and `<name>.srt` with the original
-lines. Exit 0 done (`OUTPUT <path>`), 1 failed, 2 bad arguments or a gate (missing models, a sound not
+Speak runs Speak's Start (`DubVoiceModel`, the same DUB_TTS job) for every line without a current
+take, only with voices a VM runs (`VmRun.refused`): Edge, an on-device voice in `--home`, My voice
+only where its clip is; a Gemini voice stops at a gate. It writes `<name>-back.zip` (Config only, no
+sound, the takes, the phone's `packedFrom`, `run` cleared, this app's version, `run.log` with stage,
+model or voices, time and peak memory) and, after transcribe, `<name>.srt` with the original lines. Exit 0 done (`OUTPUT <path>`), 1 failed, 2 bad arguments or a gate (missing models, a sound not
 from the video, a stage this app does not run on a VM yet). `--run` never downloads:
-`AutoFlow --fetch-models transcribe --home <folder> [--lang] [--model]` fetches the speech model and
-Silero VAD into that home first (the app's own pinned download; exit 0 ready, 1 failed, 2 bad
+`AutoFlow --fetch-models transcribe|speak --home <folder> [--lang] [--model]` fetches the speech model
+and Silero VAD, or an on-device voice and its lexicon, into that home first (the app's own pinned download; exit 0 ready, 1 failed, 2 bad
 arguments or not for this computer).
 
 Exit codes: 0 done (the file is printed as `OUTPUT <path>`), 1 the render failed (`FAILED …`), 2 bad
