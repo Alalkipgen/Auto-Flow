@@ -48,6 +48,18 @@ class VmRunCommandTest {
             PrintStream(ByteArrayOutputStream()), PrintStream(ByteArrayOutputStream())))
     }
 
+    @Test
+    fun fetchModelsNeedsAKnownTaskAndAHome() {
+        val err = ByteArrayOutputStream()
+        assertEquals(VmRunCommand.STOPPED, VmRunCommand.fetch(listOf("--fetch-models", "--home", tmp.path), PrintStream(ByteArrayOutputStream()), PrintStream(err)))
+        assertTrue("Give what to fetch: transcribe." in err.toString(), err.toString())
+        assertEquals(VmRunCommand.STOPPED, VmRunCommand.fetch(listOf("--fetch-models", "voices", "--home", tmp.path), PrintStream(ByteArrayOutputStream()), PrintStream(ByteArrayOutputStream())))
+        val noHome = ByteArrayOutputStream()
+        assertEquals(VmRunCommand.STOPPED, VmRunCommand.fetch(listOf("--fetch-models", "transcribe"), PrintStream(ByteArrayOutputStream()), PrintStream(noHome)))
+        assertTrue("--home is needed" in noHome.toString(), noHome.toString())
+        assertNull(System.getProperty(AppDirs.HOME_OVERRIDE_PROPERTY))
+    }
+
     /** A transcribe package on a home without on-device models: unpacked with its sound, then exit 2 saying how to fetch them. */
     @Test
     fun aHomeWithoutModelsStopsAtTheGate() {
