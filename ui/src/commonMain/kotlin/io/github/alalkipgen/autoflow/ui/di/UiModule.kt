@@ -108,7 +108,8 @@ val uiModule = module {
             newDubOriginal = {
                 if (getOrNull<io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals>()?.models.isNullOrEmpty()) io.github.alalkipgen.autoflow.core.model.DubOriginal()
                 else io.github.alalkipgen.autoflow.core.model.DubOriginal(io.github.alalkipgen.autoflow.core.model.DubOriginal.REMOVE, 1.0)
-            }, videoLength = { getOrNull<MediaTools>()?.videoDurationMs(it) })
+            }, videoLength = { getOrNull<MediaTools>()?.videoDurationMs(it) },
+            rewrap = getOrNull<MediaTools>()?.let { io.github.alalkipgen.autoflow.ui.projects.MovieRewrap.with(it) })
     }
     single { BackupModel(getOrNull(), get(), get(), get<UiScopes>().main(), filePicker = getOrNull(), appDirs = getOrNull(),
         language = { io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) }) }

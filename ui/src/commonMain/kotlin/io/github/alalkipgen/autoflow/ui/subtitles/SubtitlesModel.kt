@@ -142,6 +142,8 @@ class SubtitlesModel(
                 is CoreResult.Ok -> r.value
                 is CoreResult.Err -> return@launch fail(UiNotice(UiText.RESULT_DETAIL, "detail" to r.error.message))
             }
+            // The copy's size before a rewrap replaces it: a Config only package then also knows the owner's file.
+            val copied = runCatching { fs.size(copy) }.getOrDefault(0L)
             val path = when (val s = session.settleMovie(copy)) {
                 is ProjectSession.Settled.Ready -> s.path
                 is ProjectSession.Settled.Refused -> return@launch fail(s.notice)
@@ -173,6 +175,7 @@ class SubtitlesModel(
                 fps = info.fps,
                 hasAudio = info.hasAudio,
                 audioLeadMs = info.audioLeadMs,
+                originalSizeBytes = if (path != copy) copied else 0L,
             )
             val saved = session.update(folder, session.open?.project?.id ?: return@launch fail(null)) {
                 // Quick Subtitles / Quick Dub start on their one Quick card once the video is in.

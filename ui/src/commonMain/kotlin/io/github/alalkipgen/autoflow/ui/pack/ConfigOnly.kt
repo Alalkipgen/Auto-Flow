@@ -11,6 +11,9 @@ import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.recap.RecapModel
 import io.github.alalkipgen.autoflow.ui.settings.BackupModel
 import kotlin.math.abs
+import io.github.alalkipgen.autoflow.ui.projects.MovieRewrap
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -25,6 +28,10 @@ data class LeftOutVideo(
     val durationMs: Long,
     /** Music Video: the shot whose accepted video it is. */
     val shot: Int? = null,
+    /** The owner's own file when import rewrapped it (`.ts`): it is accepted too and rewrapped again on the way in. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val originalSizeBytes: Long = 0,
 )
 
 /**
@@ -42,15 +49,16 @@ object ConfigOnly {
 
     suspend fun plan(project: Project, dir: String, fs: FileSystem, length: suspend (String) -> Long?): Plan = when (project.mode) {
         Mode.MOVIE_RECAP -> source(project.recap?.movie?.let { it.file to it.durationMs }, dir, fs)
-        Mode.SUBTITLES, Mode.DUBBING -> source(project.subtitles?.video?.let { it.file to it.durationMs }, dir, fs)
+        Mode.SUBTITLES, Mode.DUBBING -> source(project.subtitles?.video?.let { it.file to it.durationMs }, dir, fs,
+            project.subtitles?.video?.originalSizeBytes ?: 0L)
         Mode.MUSIC_VIDEO -> shots(project, dir, fs, length)
         Mode.VOICE_AUDIO -> Plan(emptySet(), emptyList())
     }
 
-    private fun source(video: Pair<String, Long>?, dir: String, fs: FileSystem): Plan {
+    private fun source(video: Pair<String, Long>?, dir: String, fs: FileSystem, originalSizeBytes: Long = 0): Plan {
         val (path, durationMs) = video ?: return Plan(emptySet(), emptyList())
         val size = runCatching { fs.size(joinPath(dir, path)) }.getOrNull() ?: return Plan(emptySet(), emptyList())
-        return Plan(setOf(path), listOf(LeftOutVideo(path, size, durationMs)))
+        return Plan(setOf(path), listOf(LeftOutVideo(path, size, durationMs, originalSizeBytes = originalSizeBytes)))
     }
 
     /**
@@ -109,7 +117,7 @@ object ConfigOnly {
         val lengths = mutableMapOf<String, Long?>()
         suspend fun lengthOf(f: String) = if (f in lengths) lengths[f] else length(f).also { lengths[f] = it }
         suspend fun fits(w: LeftOutVideo, f: String): Boolean =
-            sizes[f] == w.sizeBytes && (w.durationMs <= 0 || lengthOf(f)?.let { abs(it - w.durationMs) <= LENGTH_SLACK_MS } ?: true)
+            (sizes[f] == w.sizeBytes || original(w, sizes.getValue(f))) && (w.durationMs <= 0 || lengthOf(f)?.let { abs(it - w.durationMs) <= LENGTH_SLACK_MS } ?: true)
         val found = mutableListOf<Pair<LeftOutVideo, String>>()
         for (w in wanted) {
             val hit = files.firstOrNull { f -> found.none { it.second == f } && fits(w, f) }
@@ -122,16 +130,28 @@ object ConfigOnly {
         return Match.Ok(found)
     }
 
-    /** Copies each matched file into the project at [dir] as an import does (temp file, then an atomic rename). */
-    fun copyIn(fs: FileSystem, dir: String, files: List<Pair<LeftOutVideo, String>>): String? {
+    /** True when a file of [size] is [w]'s original (the `.ts` the owner imported), not the rewrapped copy. */
+    private fun original(w: LeftOutVideo, size: Long) = w.originalSizeBytes > 0 && size == w.originalSizeBytes && size != w.sizeBytes
+
+    /**
+     * Copies each matched file into the project at [dir] as an import does (temp file, then an atomic rename). The
+     * owner's original `.ts` is rewrapped as import did ([rewrap]); without one it is refused.
+     */
+    suspend fun copyIn(fs: FileSystem, dir: String, files: List<Pair<LeftOutVideo, String>>, rewrap: MovieRewrap? = null): String? {
         for ((video, from) in files) {
             val target = joinPath(dir, video.path)
+            val name = from.replace('\\', '/').substringAfterLast('/')
             try {
                 fs.createDirectories(target.substringBeforeLast('/'))
-                fs.copyDurably(from, "$target.tmp")
+                if (original(video, fs.size(from))) {
+                    val ok = rewrap?.write(from, "$target.tmp") == true
+                    if (!ok) { runCatching { fs.deleteFile("$target.tmp") }; return "Cannot rewrap $name as the project's video." }
+                } else {
+                    fs.copyDurably(from, "$target.tmp")
+                }
                 fs.atomicMove("$target.tmp", target)
             } catch (e: Exception) {
-                return "Cannot copy ${from.substringAfterLast('/')} into the project: ${e.message ?: e::class.simpleName}"
+                return "Cannot copy $name into the project: ${e.message ?: e::class.simpleName}"
             }
         }
         return null

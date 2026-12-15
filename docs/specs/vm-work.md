@@ -43,7 +43,8 @@ in [DECISIONS.md](../DECISIONS.md#jobs-and-rendering). Facts below were checked 
 10. Translate options are per run: names are an in-memory map (`SubtitleTranslateModel`), style comes
     from the confirm card.
 11. `ConfigOnly.match` wants the exact size and the length ±1 s. A `.ts` source is rewrapped to MKV at
-    import, so a package records the MKV's size, not the file the owner has.
+    import, so a package records the MKV's size, not the file the owner has. Fixed: `SourceVideo`
+    keeps `originalSizeBytes`, and Open package accepts that file too and rewraps it on the way in.
 12. Every reader of a video's sound puts `SourceSound.input(leadMs)` before `-i` and `ALIGN` on the
     sound. `input` only shifts an early sound; a late sound relies on the picture to hold zero. A file
     with only sound starts at its first sound, so a late sound loses its lead there (the same reason

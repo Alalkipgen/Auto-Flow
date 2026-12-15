@@ -93,6 +93,8 @@ class DashboardModel(
     private val newDubOriginal: () -> io.github.alalkipgen.autoflow.core.model.DubOriginal = { io.github.alalkipgen.autoflow.core.model.DubOriginal() },
     /** A video's length (ffprobe): Open package checks a Config only package's videos by size and length. */
     private val videoLength: suspend (String) -> Long? = { null },
+    /** Rewraps an owner's original `.ts` chosen for a Config only package, as import did. */
+    private val rewrap: MovieRewrap? = null,
 ) {
     private val _state = MutableStateFlow(snapshot(index.problem))
     val state: StateFlow<DashboardUiState> = _state.asStateFlow()
@@ -323,7 +325,7 @@ class DashboardModel(
 
     private suspend fun replaceAndOpen(p: RenderPackages, zip: String, target: String, videos: List<Pair<LeftOutVideo, String>>): Boolean {
         // Videos first: a failure leaves the project as it was, with at most an extra file.
-        ConfigOnly.copyIn(fs, target, videos)?.let { return fail(it) }
+        ConfigOnly.copyIn(fs, target, videos, rewrap)?.let { return fail(it) }
         when (val r = p.unpackOver(zip, target)) {
             is PlatformResult.Ok -> Unit
             is PlatformResult.Failed -> return fail(r.reason)
@@ -345,7 +347,7 @@ class DashboardModel(
         }
         val dirs = restored.map { joinPath(dest, it.folder) }
         val first = dirs.firstOrNull() ?: return fail(UiText.PACKAGE_NO_PROJECT)
-        ConfigOnly.copyIn(fs, first, videos)?.let { return fail(it) }
+        ConfigOnly.copyIn(fs, first, videos, rewrap)?.let { return fail(it) }
         for (dir in dirs.drop(1)) (store.open(dir) as? CoreResult.Ok)?.value?.let { index.record(dir, it, opened = false) }
         io.github.alalkipgen.autoflow.ui.pack.RenderPlan.read(fs, first)?.let { plan ->
             library?.let { io.github.alalkipgen.autoflow.ui.pack.RenderPlan.mergeLexicon(it, plan.lexicon) }

@@ -143,6 +143,37 @@ class ConfigOnlyTest {
         assertEquals(emptyList(), packed.wanted)
     }
 
+    /** A `.ts` import was rewrapped: the owner's own file is accepted by its size and rewrapped again on the way in. */
+    @Test
+    fun theOwnersOriginalTsIsAcceptedAndRewrappedOnTheWayIn(): Unit = runBlocking {
+        val p = (store.create(dir, "Film", Mode.DUBBING) as CoreResult.Ok).value
+        video("$dir/source/movie.mkv", 90, 2)
+        val saved = (store.save(dir, p.copy(subtitles = SubtitlesTool(video = SourceVideo("source/movie.mkv", 90, 2_000, 320, 240, 25.0,
+            originalSizeBytes = 120)))) as CoreResult.Ok).value
+        val plan = ConfigOnly.plan(saved, dir, fs, length)
+        val wanted = plan.wanted.single()
+        assertEquals(120, wanted.originalSizeBytes)
+        val ts = video("$root/in/movie.ts", 120, 2)
+        val match = assertIs<ConfigOnly.Match.Ok>(ConfigOnly.match(listOf(wanted), listOf(ts), fs, length))
+        val other = "$root/other.autoflow"
+        val rewrapped = mutableListOf<String>()
+        val rewrap = object : io.github.alalkipgen.autoflow.ui.projects.MovieRewrap {
+            override suspend fun needed(path: String) = true
+            override suspend fun write(from: String, to: String): Boolean {
+                rewrapped += from
+                File(to).writeBytes(ByteArray(90) { 2 })
+                return true
+            }
+        }
+        assertEquals(null, ConfigOnly.copyIn(fs, other, match.files, rewrap))
+        assertEquals(listOf(ts), rewrapped)
+        assertEquals(90, File("$other/source/movie.mkv").length())
+        assertEquals("Cannot rewrap movie.ts as the project's video.", ConfigOnly.copyIn(fs, "$root/third.autoflow", match.files))
+        assertFalse(File("$root/third.autoflow/source/movie.mkv.tmp").exists())
+        val noOriginal = wanted.copy(originalSizeBytes = 0)
+        assertIs<ConfigOnly.Match.Wrong>(ConfigOnly.match(listOf(noOriginal), listOf(ts), fs, length), "an older package knows only the copy")
+    }
+
     @Test
     fun eachVideoIsFoundBySizeAndLengthAndAnotherOneSaysWhatWasExpected() = runBlocking {
         val wanted = LeftOutVideo("source/movie.mp4", 100, 2_000)
