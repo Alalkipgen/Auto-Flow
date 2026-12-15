@@ -239,6 +239,40 @@ class RenderPackageModelTest {
         assertEquals("Edited", (store.open(dir) as CoreResult.Ok).value.name, "the project here is untouched")
     }
 
+    /** Package for VM: a Config only package whose render.json names the stage the VM starts at. */
+    @Test
+    fun packageForVmLeavesOutTheVideoAndNamesTheNextStage() = runBlocking {
+        val p = (store.create(dir, "Dub", Mode.DUBBING) as CoreResult.Ok).value
+        fs.createDirectories("$dir/source")
+        fs.writeDurably("$dir/source/movie.mp4", ByteArray(100) { 1 })
+        val saved = (store.save(dir, p.copy(subtitles = SubtitlesTool(video = SourceVideo("source/movie.mp4", 100, 2_000, 320, 240, 25.0)))) as CoreResult.Ok).value
+        current.set(OpenProject(dir, saved))
+        val model = model()
+        val stage = model.vmStage(600_000, null)
+        assertEquals(io.github.alalkipgen.autoflow.core.dubbing.VmStage.TRANSCRIBE, stage, "Video step: no lines yet")
+        model.packForVm(RenderPlan(mode = Mode.DUBBING), stage)
+        val s = withTimeout(60_000) { model.state.first { it.dir == dir && !it.busy } }
+        assertTrue(s.ok, s.notice?.text(UiLanguage.ENGLISH))
+        ZipFile(assertNotNull(s.zip)).use { z ->
+            assertFalse(z.entries().toList().any { it.name.endsWith("movie.mp4") }, "Config only")
+            val plan = CoreJson.decodeFromString(RenderPlan.serializer(), z.getInputStream(z.getEntry("Film.autoflow/render.json")).readBytes().decodeToString())
+            assertEquals("TRANSCRIBE", plan.run)
+            assertEquals(listOf("source/movie.mp4"), plan.leftOut.map { it.path })
+        }
+        assertFalse("\"run\"" in CoreJson.encodeToString(RenderPlan.serializer(), RenderPlan(mode = Mode.DUBBING)), "written only when set")
+    }
+
+    @Test
+    fun thePackageForVmDialogSaysWhereTheVmStarts() = runComposeUiTest {
+        open()
+        val model = model()
+        setContent { PackageForVmDialog(model, { RenderPlan(mode = Mode.SUBTITLES) }, io.github.alalkipgen.autoflow.core.dubbing.VmStage.SPEAK) {} }
+        onNodeWithText(UiText.PACKAGE_VM_SPEAK.text(UiLanguage.ENGLISH)).assertExists()
+        onNodeWithTag("package-vm-make").performClick()
+        waitUntil(timeoutMillis = 60_000) { onAllNodesWithTag("package-vm-notice").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals("SPEAK", RenderPlan.decode(JvmRenderPackages().let { p -> runBlocking { (p.read(assertNotNull(model.state.value.zip), RenderPlan.FILE) as PlatformResult.Ok).value!! } })?.run)
+    }
+
     @Test
     fun aPackagedFontIsUsedBeforeTheSettingsFonts() {
         open()

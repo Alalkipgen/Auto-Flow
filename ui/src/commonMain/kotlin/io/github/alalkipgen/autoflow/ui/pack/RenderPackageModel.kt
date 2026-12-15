@@ -1,6 +1,7 @@
 package io.github.alalkipgen.autoflow.ui.pack
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import io.github.alalkipgen.autoflow.core.dubbing.VmStage
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.joinPath
 import io.github.alalkipgen.autoflow.core.library.LibraryHealth
@@ -71,6 +72,10 @@ data class RenderPlan(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val packedFrom: PackedFrom? = null,
+    /** Package for VM: the stage a VM run starts at ([VmStage] name); null = nothing to run, render as today. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val run: String? = null,
 ) {
     companion object {
         const val FORMAT = "autoflow-render"
@@ -183,6 +188,14 @@ class RenderPackageModel(
         job = run
         run.start()
     }
+
+    /** Package for VM: where a VM run of the open Dubbing project starts now ([VmStage.next]); [limitMs] = its length limit. */
+    fun vmStage(limitMs: Long, doc: SubtitleDoc?): VmStage? = session.open?.project?.let { p ->
+        VmStage.next(p.subtitles?.video?.durationMs, limitMs, p.dubbing, doc, lexicon())
+    }
+
+    /** Package for VM: a Config only package whose `render.json` names the stage the VM starts at. */
+    fun packForVm(plan: RenderPlan, stage: VmStage?) = pack(plan.copy(run = stage?.name), configOnly = true)
 
     fun share(title: String) = done()?.let { result(share?.share(it, ZIP_MIME, title)) }
     fun openFolder() = done()?.let { result(share?.openFolder(it.substringBeforeLast('/'))) }

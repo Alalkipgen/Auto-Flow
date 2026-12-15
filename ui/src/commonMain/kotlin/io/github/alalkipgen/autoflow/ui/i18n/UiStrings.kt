@@ -2352,6 +2352,16 @@ enum class UiText(val en: String, val my: String?) {
     PACKAGE_REPLACED("Replaced from the package: {name}", "Package နဲ့ အစားထိုးပြီး: {name}"),
     PACKAGE_OVER_BUSY("{name} has a job running. Let it finish or stop it, then choose again.",
         "{name} မှာ အလုပ် လုပ်နေတုန်း။ ပြီးအောင် စောင့်ပါ (သို့) ရပ်ပြီးမှ ပြန်ရွေးပါ။"),
+    // Package for VM: a Config only package from any Dubbing step, naming where the VM run starts.
+    PACKAGE_VM("Package for VM", "VM အတွက် package"),
+    PACKAGE_VM_HINT("A Config only package for a Linux VM: it leaves out the video and starts the VM at the step below.",
+        "Linux VM အတွက် Config only package — ဗီဒီယို မပါဘူး၊ VM က အောက်က အဆင့်ကနေ စလုပ်မယ်။"),
+    PACKAGE_VM_TRANSCRIBE("Next on the VM: transcribe the lines.", "VM မှာ နောက်တစ်ဆင့်: စာကြောင်းတွေ ထုတ်မယ်။"),
+    PACKAGE_VM_SPEAK("Next on the VM: speak the lines, then render.", "VM မှာ နောက်တစ်ဆင့်: စာကြောင်းတွေ အသံထွက်ပြီး render လုပ်မယ်။"),
+    PACKAGE_VM_RENDER("Next on the VM: render.", "VM မှာ နောက်တစ်ဆင့်: render လုပ်မယ်။"),
+    PACKAGE_VM_NOTHING("Nothing for the VM yet: translate and approve the script here first.",
+        "VM အတွက် လုပ်စရာ မရှိသေးဘူး: ဒီမှာ ဘာသာပြန်ပြီး script ကို အရင် အတည်ပြုပါ။"),
+    PACKAGE_VM_MAKE("Make package", "Package လုပ်မယ်"),
     // Home (DESIGN.md): greeting, hero, "All ›" links, Resume and the create / tool tile captions.
     HOME_QUICK_CHIP("Quick", "အမြန်"),
     HOME_HERO_TITLE("Movie Recap in one flow", "Movie Recap တစ်ဆက်တည်း လုပ်မယ်"),

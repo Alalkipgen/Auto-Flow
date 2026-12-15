@@ -114,11 +114,7 @@ internal fun ExportStep(model: DubExportModel, open: OpenProject?, doc: Subtitle
             if (run != null && !wide) Progress(model, s, run.kind, run.state)
             // This export's choices and script in a render package, to render it elsewhere (the caption style,
             // size included, travels in the project itself).
-            RenderPackageCard({
-                val fit = model.fit(open)
-                RenderPlan(mode = Mode.DUBBING, lines = fit.lines, length = fit.length.name, wav = s.wav,
-                    docVersion = open?.project?.subtitles?.current?.value, doc = doc)
-            }, tile = CardTile(AfIcons.Fill.Box, GlassColors.ExportTeal))
+            RenderPackageCard({ dubPlan(model, open, doc) }, tile = CardTile(AfIcons.Fill.Box, GlassColors.ExportTeal))
             // Shorts cut from the finished dub, so they speak Burmese.
             io.github.alalkipgen.autoflow.ui.export.ShortsExportCard()
             s.notice?.let {
@@ -318,4 +314,12 @@ private fun Progress(model: DubExportModel, s: DubExportUi, kind: String, state:
             }
         }
     }
+}
+
+/** A Dubbing package's `render.json` choices now: lines, line length, `.wav` and the doc the export shows. */
+internal fun dubPlan(model: DubExportModel?, open: OpenProject?, doc: SubtitleDoc?): RenderPlan {
+    val fit = model?.fit(open)
+    val wav = model?.state?.value?.takeIf { it.dir == open?.dir }?.wav == true
+    return RenderPlan(mode = Mode.DUBBING, lines = fit?.lines, length = fit?.length?.name, wav = wav,
+        docVersion = open?.project?.subtitles?.current?.value, doc = doc)
 }

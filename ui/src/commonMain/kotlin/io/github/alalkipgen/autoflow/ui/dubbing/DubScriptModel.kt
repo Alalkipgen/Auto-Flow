@@ -138,9 +138,12 @@ class DubScriptModel(private val session: ProjectSession, private val fs: FileSy
         _state.value = DubScriptUi(open.dir, current, doc, notice = if (current != null && doc == null) UiNotice(UiText.SUB_DOC_UNREADABLE) else null)
     }
 
+    /** The open project's length limit now (0 = none). */
+    fun limitMs(open: OpenProject?): Long = DubRules.limitMs(open?.project?.dubbing, open?.project?.subtitles?.video, config.dubbing)
+
     fun gates(open: OpenProject?, doc: SubtitleDoc?): DubGates {
         val video = open?.project?.subtitles?.video
-        val max = DubRules.limitMs(open?.project?.dubbing, video, config.dubbing)
+        val max = limitMs(open)
         val videoBlock = when {
             video == null -> DubBlock.NO_VIDEO
             DubRules.tooLong(video.durationMs, max) -> DubBlock.TOO_LONG
