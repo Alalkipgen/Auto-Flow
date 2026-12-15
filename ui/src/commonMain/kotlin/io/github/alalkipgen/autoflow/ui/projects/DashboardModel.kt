@@ -31,6 +31,8 @@ import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /** The project the pipeline screens work on: its folder and the last saved `project.json`. */
 data class OpenProject(val dir: String, val project: Project)
@@ -53,9 +55,19 @@ data class RemovedProject(val dir: String, val id: String, val name: String)
 data class DashboardUiState(val rows: List<DashboardRow>, val removed: List<RemovedProject>,
     val message: String? = null, val notice: UiNotice? = null, val newer: List<NewerProjectEntry> = emptyList())
 
-/** A Config only package waiting for its [wanted] videos before it is unpacked into [dest]; [problem] = why a choice was refused. */
+/**
+ * A Config only package waiting for its [wanted] videos before it is unpacked into [dest], or over the project at [over];
+ * [problem] = why a choice was refused.
+ */
 data class PackageVideos(val zip: String, val dest: String, val wanted: List<LeftOutVideo>,
-    val problem: UiNotice? = null, val busy: Boolean = false)
+    val problem: UiNotice? = null, val busy: Boolean = false, val over: String? = null)
+
+/**
+ * Open package over project: the package's project is already at [target] ([name] its folder). Replace it or open the
+ * package as a copy; [changed] = the project here was saved after the package was made (or the package does not say).
+ */
+data class PackageOver(val zip: String, val dest: String, val target: String, val name: String, val changed: Boolean,
+    val wanted: List<LeftOutVideo>, val problem: UiNotice? = null)
 
 /**
  * Dashboard logic (DESIGN.md): project list, New Music Video, Open folder. With a [projectsHome] (Android)
@@ -87,6 +99,9 @@ class DashboardModel(
     private val _packageVideos = MutableStateFlow<PackageVideos?>(null)
     /** Open package of a Config only package that waits for its videos; null otherwise. */
     val packageVideos: StateFlow<PackageVideos?> = _packageVideos.asStateFlow()
+    private val _packageOver = MutableStateFlow<PackageOver?>(null)
+    /** Open package of a project that is already here, waiting for Replace or Open as copy; null otherwise. */
+    val packageOver: StateFlow<PackageOver?> = _packageOver.asStateFlow()
 
     /** Where new projects go by default: the projects home, else the last folder used. */
     val lastParent: String? get() = projectsHome ?: settings.state.value.projectsDir
@@ -191,7 +206,8 @@ class DashboardModel(
      * desktop the last projects folder, else a folder the user picks — never over an existing folder; its pronunciation
      * fixes missing from the Library are added ([RenderPlan.mergeLexicon]); then
      * the first project opens and any others are listed. A Config only package first asks for its videos ([packageVideos],
-     * then [choosePackageVideos]); nothing is unpacked before they are found.
+     * then [choosePackageVideos]); nothing is unpacked before they are found. A render package whose project is already
+     * listed asks first ([packageOver]): Replace or Open as copy.
      */
     suspend fun openPackage(): Boolean {
         val p = packages ?: return false
@@ -202,8 +218,13 @@ class DashboardModel(
             is PlatformResult.Unsupported -> return fail(r.reason)
         }
         val dest = lastParent ?: pickParent() ?: return false
-        val wanted = (p.read(zip, RenderPlan.FILE) as? PlatformResult.Ok)?.value
-            ?.let { RenderPlan.decode(it) }?.leftOut.orEmpty()
+        val plan = (p.read(zip, RenderPlan.FILE) as? PlatformResult.Ok)?.value?.let { RenderPlan.decode(it) }
+        val wanted = plan?.leftOut.orEmpty()
+        // A render package holds one project; when that project is here, ask before anything is unpacked.
+        here(p, zip, plan)?.let { (dir, project) ->
+            _packageOver.value = PackageOver(zip, dest, dir, dir.trimEnd('/').substringAfterLast('/'), ConfigOnly.changed(project, plan), wanted)
+            return false
+        }
         if (wanted.isNotEmpty()) {
             _packageVideos.value = PackageVideos(zip, dest, wanted)
             return false
@@ -236,11 +257,83 @@ class DashboardModel(
             return false
         }
         _packageVideos.value = null
-        return unpackAndOpen(p, ask.zip, ask.dest, match.files)
+        return ask.over?.let { replaceAndOpen(p, ask.zip, it, match.files) } ?: unpackAndOpen(p, ask.zip, ask.dest, match.files)
     }
 
     fun cancelPackageVideos() {
         if (_packageVideos.value?.busy != true) _packageVideos.value = null
+    }
+
+    /** The listed project folder holding the package's project (same id), with that project; null when none is here. */
+    private suspend fun here(p: RenderPackages, zip: String, plan: RenderPlan?): Pair<String, Project>? {
+        if (plan == null) return null
+        val id = plan.packedFrom?.projectId ?: (p.read(zip, ProjectStore.PROJECT_FILE) as? PlatformResult.Ok)?.value?.let { bytes ->
+            runCatching { CoreJson.parseToJsonElement(bytes.decodeToString()).jsonObject["id"]?.jsonPrimitive?.content }.getOrNull()
+        } ?: return null
+        for (e in index.entries.value) {
+            val project = (store.open(e.path) as? CoreResult.Ok)?.value ?: continue
+            if (project.id == id) return e.path to project
+        }
+        return null
+    }
+
+    /** Open as copy (the default when the project here [PackageOver.changed]): today's `Name (restored)` copy. */
+    suspend fun openPackageAsCopy(): Boolean {
+        val o = _packageOver.value ?: return false
+        val p = packages ?: return false
+        _packageOver.value = null
+        if (o.wanted.isNotEmpty()) {
+            _packageVideos.value = PackageVideos(o.zip, o.dest, o.wanted)
+            return false
+        }
+        return unpackAndOpen(p, o.zip, o.dest, emptyList())
+    }
+
+    /**
+     * Replace: the package goes over the project here ([RenderPackages.unpackOver]). Refused while a job of that project
+     * runs. Asks only for the left-out videos the project does not hold already, so its video is never copied twice.
+     */
+    suspend fun replaceWithPackage(): Boolean {
+        val o = _packageOver.value ?: return false
+        val p = packages ?: return false
+        if (busy(o.target)) {
+            _packageOver.value = o.copy(problem = UiNotice(UiText.PACKAGE_OVER_BUSY, "name" to o.name))
+            return false
+        }
+        _packageOver.value = null
+        val wanted = ConfigOnly.notHeld(o.wanted, o.target, fs)
+        if (wanted.isNotEmpty()) {
+            _packageVideos.value = PackageVideos(o.zip, o.dest, wanted, over = o.target)
+            return false
+        }
+        return replaceAndOpen(p, o.zip, o.target, emptyList())
+    }
+
+    fun cancelPackageOver() {
+        _packageOver.value = null
+    }
+
+    private suspend fun busy(dir: String): Boolean {
+        val key = index.canonical(dir)
+        val rendering = try { renders?.hasPendingProject(key, index::canonical) == true }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { true } // not known to be free: treat as busy
+        return rendering || ai?.hasPendingProject(key, index::canonical) == true || foregroundBusy(key)
+    }
+
+    private suspend fun replaceAndOpen(p: RenderPackages, zip: String, target: String, videos: List<Pair<LeftOutVideo, String>>): Boolean {
+        // Videos first: a failure leaves the project as it was, with at most an extra file.
+        ConfigOnly.copyIn(fs, target, videos)?.let { return fail(it) }
+        when (val r = p.unpackOver(zip, target)) {
+            is PlatformResult.Ok -> Unit
+            is PlatformResult.Failed -> return fail(r.reason)
+            is PlatformResult.Unsupported -> return fail(r.reason)
+        }
+        RenderPlan.read(fs, target)?.let { plan -> library?.let { RenderPlan.mergeLexicon(it, plan.lexicon) } }
+        if (!open(target)) return false
+        val notice = UiNotice(UiText.PACKAGE_REPLACED, "name" to target.trimEnd('/').substringAfterLast('/'))
+        _state.value = snapshot(notice.text(UiLanguage.ENGLISH)).copy(notice = notice)
+        return true
     }
 
     private suspend fun unpackAndOpen(p: RenderPackages, zip: String, dest: String,

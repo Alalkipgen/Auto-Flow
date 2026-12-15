@@ -265,7 +265,7 @@ object ProjectZip {
     }
 
     /** Deletes the staging tree without following links (Kotlin's deleteRecursively would follow a linked folder). */
-    private fun deleteTree(dir: Path) {
+    internal fun deleteTree(dir: Path) {
         if (!Files.exists(dir, LinkOption.NOFOLLOW_LINKS)) return
         Files.walk(dir).use { s -> s.sorted(Comparator.reverseOrder()).forEach { runCatching { Files.deleteIfExists(it) } } }
     }

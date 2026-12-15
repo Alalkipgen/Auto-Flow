@@ -148,8 +148,9 @@ not measured again live (the cost bench's dub used the free Edge voices).
 Heavy stages on a Linux VM from Config only packages ([specs/vm-work.md](specs/vm-work.md)). In order:
 
 1. Phone baseline check (the owner's phone, no code): open.
-2. Open package over project: in progress. Done: packages record `packedFrom` (project id, `updatedAt`);
-   a project saved after packing renders its own doc. Open: the replace or copy dialog.
+2. Open package over project: done. Packages record `packedFrom`; a listed project asks Replace or Open
+   as copy (copy is the main button when it changed since); Replace keeps `project.json.bak`, the video
+   and artifacts; a project saved after packing renders its own doc.
 3. Package from any step: open.
 4. Sound in package: open.
 5. VM run: open.

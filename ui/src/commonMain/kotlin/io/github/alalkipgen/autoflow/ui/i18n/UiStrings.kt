@@ -2341,6 +2341,17 @@ enum class UiText(val en: String, val my: String?) {
         "ရွေးထားတဲ့ ဖိုင်တွေထဲမှာ package ရဲ့ ဗီဒီယို ({size}၊ {length}) မပါဘူး။"),
     PACKAGE_SHOT_VIDEO_NOT_FOUND("None of the chosen files is shot {n}'s video ({size}, {length}).",
         "ရွေးထားတဲ့ ဖိုင်တွေထဲမှာ Shot {n} ရဲ့ ဗီဒီယို ({size}၊ {length}) မပါဘူး။"),
+    // Open package over project: the package's project is already on this device.
+    PACKAGE_OVER_TITLE("This project is already here", "ဒီ project က ဒီမှာ ရှိပြီးသား"),
+    PACKAGE_OVER_TEXT("{name} is on this device. Replace it with the package (its video and files stay, nothing is copied twice), or open the package as a copy.",
+        "{name} က ဒီစက်ထဲမှာ ရှိပြီးသား။ Package နဲ့ အစားထိုးမလား (ဗီဒီယိုနဲ့ ဖိုင်တွေ ဒီအတိုင်းနေမယ်၊ နှစ်ခါ မကူးဘူး)၊ ဒါမှမဟုတ် copy အဖြစ် ဖွင့်မလား။"),
+    PACKAGE_OVER_CHANGED("The project here changed after the package was made. Replace loses those changes; Open as copy keeps both.",
+        "Package လုပ်ပြီးနောက် ဒီက project ပြောင်းသွားပြီ။ အစားထိုးရင် အဲဒီ ပြောင်းထားတာတွေ ပျောက်မယ်၊ Copy အဖြစ် ဖွင့်ရင် နှစ်ခုလုံး ကျန်မယ်။"),
+    PACKAGE_REPLACE("Replace", "အစားထိုးမယ်"),
+    PACKAGE_OPEN_COPY("Open as copy", "Copy အဖြစ် ဖွင့်မယ်"),
+    PACKAGE_REPLACED("Replaced from the package: {name}", "Package နဲ့ အစားထိုးပြီး: {name}"),
+    PACKAGE_OVER_BUSY("{name} has a job running. Let it finish or stop it, then choose again.",
+        "{name} မှာ အလုပ် လုပ်နေတုန်း။ ပြီးအောင် စောင့်ပါ (သို့) ရပ်ပြီးမှ ပြန်ရွေးပါ။"),
     // Home (DESIGN.md): greeting, hero, "All ›" links, Resume and the create / tool tile captions.
     HOME_QUICK_CHIP("Quick", "အမြန်"),
     HOME_HERO_TITLE("Movie Recap in one flow", "Movie Recap တစ်ဆက်တည်း လုပ်မယ်"),

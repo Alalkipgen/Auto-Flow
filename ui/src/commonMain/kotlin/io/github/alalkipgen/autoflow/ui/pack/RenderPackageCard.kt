@@ -19,6 +19,7 @@ import io.github.alalkipgen.autoflow.ui.components.InfoParagraph
 import io.github.alalkipgen.autoflow.ui.components.WrapRow
 import io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.My
+import io.github.alalkipgen.autoflow.ui.i18n.UiNotice
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.i18n.tr
 import io.github.alalkipgen.autoflow.ui.theme.AutoFlowColors
@@ -26,6 +27,7 @@ import io.github.alalkipgen.autoflow.ui.components.ButtonKind
 import io.github.alalkipgen.autoflow.ui.components.GlassDialog
 import io.github.alalkipgen.autoflow.ui.components.GlassDialogAction
 import io.github.alalkipgen.autoflow.ui.components.GlassDialogButtons
+import io.github.alalkipgen.autoflow.ui.projects.PackageOver
 import io.github.alalkipgen.autoflow.ui.projects.PackageVideos
 import androidx.compose.ui.unit.sp
 
@@ -112,5 +114,28 @@ fun PackageVideosDialog(v: PackageVideos, onChoose: () -> Unit, onCancel: () -> 
         GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), onCancel, enabled = !v.busy, tag = "package-videos-cancel"),
             GlassDialogAction(tr(UiText.PACKAGE_CHOOSE_VIDEOS), onChoose, ButtonKind.Primary, AfIcons.Regular.FilmStrip, enabled = !v.busy,
                 tag = "package-videos-choose"))
+    }
+}
+
+/**
+ * Open package over project: the package's project is already here. Replace it (its video and artifacts stay) or open
+ * the package as a copy; when the project here changed after packing, that is said and Open as copy is the main button.
+ */
+@Composable
+fun PackageOverDialog(o: PackageOver, onReplace: () -> Unit, onCopy: () -> Unit, onCancel: () -> Unit) {
+    val language = LocalUiLanguage.current
+    GlassDialog(onCancel, AfIcons.Fill.FilmStrip, AutoFlowColors.Info, My.breakSyllables(tr(UiText.PACKAGE_OVER_TITLE)),
+        Modifier.testTag("package-over")) {
+        AfText(My.breakSyllables(UiNotice(UiText.PACKAGE_OVER_TEXT, "name" to o.name).text(language)), muted = true)
+        if (o.changed) GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.PACKAGE_OVER_CHANGED)), AutoFlowColors.Amber,
+            textModifier = Modifier.testTag("package-over-changed"))
+        o.problem?.let { GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(it.text(language)), AutoFlowColors.Amber,
+            textModifier = Modifier.testTag("package-over-problem")) }
+        val replace = GlassDialogAction(tr(UiText.PACKAGE_REPLACE), onReplace, if (o.changed) ButtonKind.Secondary else ButtonKind.Primary,
+            tag = "package-over-replace")
+        val copy = GlassDialogAction(tr(UiText.PACKAGE_OPEN_COPY), onCopy, if (o.changed) ButtonKind.Primary else ButtonKind.Secondary,
+            tag = "package-over-copy")
+        GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), onCancel, tag = "package-over-cancel"),
+            *(if (o.changed) arrayOf(replace, copy) else arrayOf(copy, replace)))
     }
 }

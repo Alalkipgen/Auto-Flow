@@ -68,6 +68,12 @@ fun DashboardScreen(model: DashboardModel, onOpened: () -> Unit, modifier: Modif
     packageVideos?.let { v ->
         io.github.alalkipgen.autoflow.ui.pack.PackageVideosDialog(v, { scope.launch { if (model.choosePackageVideos()) onOpened() } }, model::cancelPackageVideos)
     }
+    // A package whose project is already here: Replace or Open as copy.
+    val packageOver by model.packageOver.collectAsState()
+    packageOver?.let { o ->
+        io.github.alalkipgen.autoflow.ui.pack.PackageOverDialog(o, { scope.launch { if (model.replaceWithPackage()) onOpened() } },
+            { scope.launch { if (model.openPackageAsCopy()) onOpened() } }, model::cancelPackageOver)
+    }
     var localCreating by remember { mutableStateOf<Mode?>(null) }
     val creating = if (onCreateModeChange == null) localCreating else createMode
     val setCreating: (Mode?) -> Unit = onCreateModeChange ?: { localCreating = it }

@@ -130,4 +130,41 @@ class RenderPackageTest {
         File(tmp, "empty").mkdirs()
         assertIs<PlatformResult.Failed>(JvmRenderPackages().pack(File(tmp, "empty").path, "x", emptyList(), File(tmp, "x.zip").path))
     }
+
+    /** Over project: project.json is backed up and replaced, the video and old artifacts stay, new files come in. */
+    @Test
+    fun unpackOverReplacesTheProjectAndKeepsItsVideoAndFiles() = runTest {
+        val dir = project()
+        val zip = File(tmp, "out/Film-render-package.zip")
+        file("Film.autoflow/artifacts/st_333333333333.json", """{"cues":[]}""")
+        val packedJson = """{"id":"p1","name":"Film","mode":"SUBTITLES","subtitles":{"current":"st_333333333333"}}"""
+        File(dir, "project.json").writeText(packedJson)
+        assertIs<PlatformResult.Ok<PackedProject>>(JvmRenderPackages().pack(dir.path, "Film.autoflow",
+            listOf(PackageFile("render.json", "{}".encodeToByteArray())), zip.path))
+        File(dir, "artifacts/st_333333333333.json").delete()
+        val here = """{"id":"p1","name":"Film","mode":"SUBTITLES","subtitles":{"current":"st_111111111111"},"edited":true}"""
+        file("Film.autoflow/project.json", here)
+        file("Film.autoflow/source/movie.mp4", ByteArray(2_000) { 9 })
+
+        assertIs<PlatformResult.Ok<Unit>>(JvmRenderPackages().unpackOver(zip.path, dir.path))
+        assertEquals(packedJson, File(dir, "project.json").readText())
+        assertEquals(here, File(dir, "project.json.bak").readText(), "the project it replaced")
+        assertTrue(File(dir, "source/movie.mp4").readBytes().all { it == 9.toByte() }, "the project's video stays; the package's is not copied over it")
+        assertTrue(File(dir, "artifacts/st_333333333333.json").isFile, "a new artifact comes in")
+        assertTrue(File(dir, "artifacts/au_bbbbbbbbbbbb.wav").isFile, "nothing is deleted")
+        assertTrue(File(dir, "exports/film.mp4").isFile)
+        assertTrue(File(dir, "render.json").isFile)
+        assertEquals(listOf("Film.autoflow", "out"), tmp.list()!!.sorted(), "no unpack folder is left next to the project")
+    }
+
+    @Test
+    fun aDamagedPackageChangesNothingOverAProject() = runTest {
+        val dir = project()
+        val before = File(dir, "project.json").readText()
+        val bad = File(tmp, "bad.zip").apply { writeBytes(ByteArray(100) { 1 }) }
+        assertIs<PlatformResult.Failed>(JvmRenderPackages().unpackOver(bad.path, dir.path))
+        assertEquals(before, File(dir, "project.json").readText())
+        assertEquals("{}", File(dir, "project.json.bak").readText())
+        assertFalse(tmp.list()!!.any { it.startsWith(".package-") })
+    }
 }

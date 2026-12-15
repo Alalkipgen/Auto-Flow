@@ -2,6 +2,8 @@ package io.github.alalkipgen.autoflow.platform
 
 import java.io.File
 import java.io.FileInputStream
+import java.io.RandomAccessFile
+import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.time.Instant
@@ -46,6 +48,39 @@ object RenderPackage {
         return ProjectZip.Plan(sorted, listOf(ProjectZip.ProjectPlan(name, sorted.size, sorted.sumOf { it.size })), KIND)
     }
 
+    /**
+     * Open package over project: moves the unpacked package project [from] into the project folder [target]. Its
+     * `project.json` is copied to `project.json.bak` first and replaced last, so a failure part way leaves the old
+     * project readable. Files in `source/` and artifacts already there stay (the same video; an artifact never changes
+     * under its id); the package's other files replace theirs; nothing in [target] is deleted.
+     */
+    fun over(from: File, target: File) {
+        val main = File(target, PROJECT)
+        if (main.isFile) {
+            val tmp = File(target, "$BACKUP.tmp")
+            Files.copy(main.toPath(), tmp.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            RandomAccessFile(tmp, "rw").use { it.fd.sync() }
+            move(tmp, File(target, BACKUP))
+        }
+        val files = from.walkTopDown().filter { it.isFile }.map { it.relativeTo(from).invariantSeparatorsPath }
+            .filter { it != PROJECT && it !in SKIPPED_FILES }.toList()
+        for (rel in files) {
+            val to = File(target, rel)
+            if ((rel.startsWith("$SOURCE/") || rel.startsWith("$ARTIFACTS/")) && to.exists()) continue
+            to.parentFile.mkdirs()
+            move(File(from, rel), to)
+        }
+        move(File(from, PROJECT), main)
+    }
+
+    private fun move(from: File, to: File) {
+        try {
+            Files.move(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
+
     /** Artifact ids reachable from [roots] through text files (breadth first; a file is read once). */
     private fun used(roots: List<File>, byId: Map<String, List<Pair<String, File>>>): Set<String> {
         val seen = mutableSetOf<String>()
@@ -68,6 +103,9 @@ object RenderPackage {
     /** Fonts a package carries (the font the render used), read before the Settings fonts ([PackageFile]). */
     const val FONTS = "fonts"
     private const val ARTIFACTS = "artifacts"
+    private const val SOURCE = "source"
+    private const val PROJECT = "project.json"
+    private const val BACKUP = "project.json.bak"
     private const val META = ".meta.json"
     private const val MAX_SCAN = 64L shl 20
     private val SKIPPED_DIRS = setOf("exports", "inbox", "packages")
@@ -109,6 +147,29 @@ class JvmRenderPackages(private val now: () -> Instant = Instant::now) : RenderP
             throw e
         } catch (e: Exception) {
             PlatformResult.Failed("This package cannot be opened: ${e.message ?: e::class.simpleName}")
+        }
+    }
+
+    override suspend fun unpackOver(zipPath: String, targetDir: String): PlatformResult<Unit> = withContext(Dispatchers.IO) {
+        val target = File(targetDir).absoluteFile
+        if (!File(target, "project.json").isFile) return@withContext PlatformResult.Failed("The project to replace is not there any more")
+        // Unpacked next to the project, so moving its files in is a rename on the same disk; a hidden name is never listed.
+        val staging = try {
+            Files.createTempDirectory(target.parentFile.toPath(), ".package-")
+        } catch (e: Exception) {
+            return@withContext PlatformResult.Failed("This package cannot be opened: ${e.message ?: e::class.simpleName}")
+        }
+        try {
+            val restored = FileInputStream(zipPath).buffered().use { ProjectZip.restore(it, staging.toFile()) }
+            val one = restored.singleOrNull() ?: return@withContext PlatformResult.Failed("This package holds more than one project")
+            withContext(NonCancellable) { RenderPackage.over(staging.resolve(one.folder).toFile(), target) }
+            PlatformResult.Ok(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            PlatformResult.Failed("This package cannot be opened: ${e.message ?: e::class.simpleName}")
+        } finally {
+            withContext(NonCancellable) { ProjectZip.deleteTree(staging) }
         }
     }
 

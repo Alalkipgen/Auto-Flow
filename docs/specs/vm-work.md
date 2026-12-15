@@ -31,8 +31,9 @@ in [DECISIONS.md](../DECISIONS.md#jobs-and-rendering). Facts below were checked 
    translate or speak, no model download; `--home` defaults to a folder in `--out`.
 6. Packages carry no sound and no voice-removal output: `RenderPackage` skips `exports/`, `inbox/`,
    `packages/`, every `.cache/` and the left-out videos.
-7. Opening a package never replaces a project: `ProjectZip` lands it as `Name (restored)` with the same
-   project id, and `ConfigOnly.copyIn` copies the video into each copy.
+7. Opening a package never replaced a project: `ProjectZip` lands it as `Name (restored)` with the same
+   project id, and `ConfigOnly.copyIn` copies the video into each copy. Now Open package over project
+   asks Replace or Open as copy.
 8. `PackageRenderer.doc()` prefers the doc in `render.json`, so a project changed after packing could
    render its old doc. Fixed: `render.json` records `packedFrom`, and a project saved after it renders
    its own doc.
