@@ -17,6 +17,14 @@ import io.github.alalkipgen.autoflow.ui.ondevice.ModelSetStatus
 import io.github.alalkipgen.autoflow.ui.ondevice.OnDeviceModelSet
 import io.github.alalkipgen.autoflow.ui.ondevice.SpeechOnDevice
 import io.github.alalkipgen.autoflow.ui.ondevice.VoicesOnDevice
+import io.github.alalkipgen.autoflow.core.io.FileSystem
+import io.github.alalkipgen.autoflow.ui.media.MediaTools
+import io.github.alalkipgen.autoflow.ui.pack.ConfigOnly
+import io.github.alalkipgen.autoflow.ui.pack.PackageRenderResult
+import io.github.alalkipgen.autoflow.ui.pack.PackageRenderer
+import io.github.alalkipgen.autoflow.ui.pack.RenderPlan
+import io.github.alalkipgen.autoflow.ui.pack.VmRender
+import io.github.alalkipgen.autoflow.ui.pack.VmVideo
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.koin.core.KoinApplication
@@ -39,7 +47,7 @@ object VmRunCommand {
     const val STOPPED = 2
 
     val USAGE = """
-        Usage: AutoFlow --run <package.zip> --home <folder> [--out <folder>] [--lang <code>] [--model <id>]
+        Usage: AutoFlow --run <package.zip> --home <folder> [--out <folder>] [--lang <code>] [--model <id>] [--source <file>]
 
           Runs a Package for VM (Dubbing > Package for VM) without opening the window, then writes
           <name>-back.zip for Open package on the phone (and <name>.srt after transcribe).
@@ -47,6 +55,7 @@ object VmRunCommand {
           --out    where the project and the return go (default: the folder of the package)
           --lang   the spoken language (default: the one picked on the phone)
           --model  the on-device speech model (default: the one picked on the phone)
+          --source the video for render, checked by size and length (else its link)
         Needs ffmpeg on PATH (Linux: sudo apt install ffmpeg).
 
         Usage: AutoFlow --fetch-models transcribe|speak --home <folder> [--lang <code>] [--model <id>]
@@ -59,7 +68,7 @@ object VmRunCommand {
     /** What `--fetch-models` can fetch. */
     val TASKS = listOf("transcribe", "speak")
 
-    data class Args(val input: File, val home: File, val out: File?, val lang: String?, val model: String?)
+    data class Args(val input: File, val home: File, val out: File?, val lang: String?, val model: String?, val source: File? = null)
 
     /** The arguments, or why they are wrong; null = help. */
     fun parse(args: List<String>): Pair<Args?, String?> {
@@ -70,7 +79,7 @@ object VmRunCommand {
         var i = 0
         while (i < rest.size) {
             val a = rest[i]
-            if (a in setOf("--home", "--out", "--lang", "--model")) {
+            if (a in setOf("--home", "--out", "--lang", "--model", "--source")) {
                 v[a] = rest.getOrNull(i + 1)?.takeIf { !it.startsWith("--") } ?: return null to "$a needs a value."
                 i += 2
                 continue
@@ -81,7 +90,8 @@ object VmRunCommand {
         }
         val file = File(input ?: return null to "Give the package to run.").absoluteFile
         val home = v["--home"] ?: return null to "--home is needed: the folder with the on-device models."
-        return Args(file, File(home).absoluteFile, v["--out"]?.let { File(it).absoluteFile }, v["--lang"], v["--model"]) to null
+        return Args(file, File(home).absoluteFile, v["--out"]?.let { File(it).absoluteFile }, v["--lang"], v["--model"],
+            v["--source"]?.let { File(it).absoluteFile }) to null
     }
 
     fun run(args: List<String>, out: PrintStream = System.out, err: PrintStream = System.err): Int {
@@ -113,9 +123,19 @@ object VmRunCommand {
             val name = a.input.name.removeSuffix(".zip")
             val vm = VmRun(koin.get(), koin.get(), koin.get(), JvmRenderPackages(), koin.getOrNull<io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranscribeModel>()
                 ?.let { VmRun.transcribeWith(it) }, koin.getOrNull<io.github.alalkipgen.autoflow.ui.dubbing.DubVoiceModel>()
-                ?.let { v -> VmRun.speakWith(v) { koin.getOrNull<VoicesOnDevice>()?.readyFor(it.model) == true } }, app = koin.getOrNull<AppInfo>()?.version.orEmpty(), peakMemory = ::peakMemory)
+                ?.let { v -> VmRun.speakWith(v) { koin.getOrNull<VoicesOnDevice>()?.readyFor(it.model) == true } }, render(koin, a, ::line), app = koin.getOrNull<AppInfo>()?.version.orEmpty(), peakMemory = ::peakMemory)
             return when (val r = runBlocking { vm.run(dir.path.replace('\\', '/'), outDir.path.replace('\\', '/'), name, a.lang, a.model, ::line) }) {
-                is VmRun.Result.Done -> { r.srt?.let { line("SRT $it") }; line("OUTPUT ${r.back}"); OK }
+                is VmRun.Result.Done -> {
+                    r.srt?.let { line("SRT $it") }
+                    // The finished video stays in --out; the return leaves it out, like exports/.
+                    r.video?.let { made -> File(made).takeIf { it.isFile }?.let { f ->
+                        val copy = File(outDir, f.name)
+                        if (f.canonicalPath != copy.canonicalPath) Files.copy(f.toPath(), copy.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                        line("VIDEO ${copy.path}")
+                    } }
+                    line("OUTPUT ${r.back}")
+                    OK
+                }
                 is VmRun.Result.Stopped -> fail(r.reason, STOPPED)
                 is VmRun.Result.Failed -> fail(r.reason, FAILED)
             }
@@ -180,6 +200,26 @@ object VmRunCommand {
         } finally {
             app?.let { stopBackgroundWork(it.koin); it.close() }
             if (previousHome == null) System.clearProperty(AppDirs.HOME_OVERRIDE_PROPERTY) else System.setProperty(AppDirs.HOME_OVERRIDE_PROPERTY, previousHome)
+        }
+    }
+
+    /** VM render: the left-out video from `--source` (by size and length, as `--render`), then the same export as `--render`. */
+    private fun render(koin: org.koin.core.Koin, a: Args, line: (String) -> Unit) = object : VmRender {
+        private val fs = koin.get<FileSystem>()
+        private val media = koin.get<MediaTools>()
+
+        override suspend fun video(dir: String): VmVideo {
+            if (ConfigOnly.missing(RenderPlan.read(fs, dir), dir, fs).isEmpty()) return VmVideo.There
+            val source = a.source ?: return VmVideo.Missing("Render needs the video: give it with --source <file>.")
+            return HeadlessRender.sources(File(dir), source, fs, media)?.let { VmVideo.Refused(it.first) } ?: VmVideo.There
+        }
+
+        override suspend fun render(dir: String): PackageRenderResult {
+            var shown = -1
+            return PackageRenderer(koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.get(), koin.getOrNull()).render(dir) { f ->
+                val pct = (f * 100).toInt().coerceIn(0, 100)
+                if (pct >= shown + 5) { shown = pct; line("PROGRESS $pct%") }
+            }
         }
     }
 

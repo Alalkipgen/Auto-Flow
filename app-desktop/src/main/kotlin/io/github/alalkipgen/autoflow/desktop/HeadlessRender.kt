@@ -156,7 +156,7 @@ object HeadlessRender {
      * A Config only package's videos: each found in [source] (a file, or a folder's videos) by size and length and copied
      * into [dir]. Answers why it stopped and the exit code, or null when nothing is missing.
      */
-    private fun sources(dir: File, source: File?, fs: FileSystem, media: MediaTools): Pair<String, Int>? {
+    internal fun sources(dir: File, source: File?, fs: FileSystem, media: MediaTools): Pair<String, Int>? {
         val path = dir.path.replace('\\', '/')
         val missing = ConfigOnly.missing(RenderPlan.read(fs, path), path, fs)
         if (missing.isEmpty()) return null

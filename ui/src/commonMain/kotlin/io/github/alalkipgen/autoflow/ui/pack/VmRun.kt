@@ -31,8 +31,9 @@ import kotlin.time.Clock
  * VM run: a Package for VM's next stage on a computer without the window, with the same jobs and rules as the screens,
  * then the return package (`<name>-back.zip`, Config only, no sound) for Open package over project on the phone. Runs
  * transcribe on device, from the package's sound (Sound in package), with the video's record kept, so its work key and
- * Resume match the phone's (the original lines also go out as `<name>.srt`); and speak, with the project's voices when a
- * VM can run them (Edge, On-device in `--home`). `run.log` rides along.
+ * Resume match the phone's (the original lines also go out as `<name>.srt`); speak, with the project's voices when a
+ * VM can run them (Edge, On-device in `--home`); and render ([VmRender]): after speak when the video is at hand, or as
+ * the stage. The finished video stays out of the return. `run.log` rides along.
  */
 class VmRun(
     private val dashboard: DashboardModel,
@@ -43,14 +44,16 @@ class VmRun(
     private val transcribe: VmTranscribe?,
     /** Speak of the open project ([speakWith]); null = not in this build. */
     private val speak: VmSpeak?,
+    /** VM render: the video into the project, then the export; null = not in this build. */
+    private val render: VmRender? = null,
     private val app: String,
     private val clock: Clock = Clock.System,
     /** Peak memory of this run for `run.log` (Linux: VmHWM), or null. */
     private val peakMemory: () -> String? = { null },
 ) {
     sealed interface Result {
-        /** [back] = the return package; [srt] = the original lines. */
-        data class Done(val back: String, val srt: String?) : Result
+        /** [back] = the return package; [srt] = the original lines; [video] = the finished video (in the project's exports). */
+        data class Done(val back: String, val srt: String?, val video: String? = null) : Result
         /** A gate stopped it before anything ran (exit 2): [reason] says which. */
         data class Stopped(val reason: String) : Result
         data class Failed(val reason: String) : Result
@@ -68,14 +71,42 @@ class VmRun(
         log("STAGE $stage")
         val quick = session.open?.project?.subtitles?.quick
         val m = model ?: quick?.model
+        var made: String? = null
+        var skipped: String? = null
+        // Render after speak or as the stage: the video first (a gate when it is not the project's), then the export.
+        suspend fun renderNow(r: VmRender): Result? = when (val x = r.render(dir)) {
+            is PackageRenderResult.Done -> { made = x.output; log("RENDERED ${x.output}"); null }
+            is PackageRenderResult.Failed -> Result.Failed(x.reason)
+        }
         when (stage) {
             VmStage.TRANSCRIBE -> transcribe(dir, plan, lang ?: quick?.lang, m)?.let { return it }
-            VmStage.SPEAK -> (speak ?: return Result.Stopped("Speak is not available in this build.")).run(dir)?.let { return it }
-            VmStage.RENDER -> return Result.Stopped("This version of the app runs transcribe and speak on a VM; render is not here yet.")
+            VmStage.SPEAK -> {
+                (speak ?: return Result.Stopped("Speak is not available in this build.")).run(dir)?.let { return it }
+                val r = render
+                if (r == null) skipped = "render is not in this build"
+                else when (val v = r.video(dir)) {
+                    VmVideo.There -> renderNow(r)?.let { return it }
+                    is VmVideo.Missing -> skipped = v.reason
+                    is VmVideo.Refused -> return Result.Stopped(v.reason)
+                }
+            }
+            VmStage.RENDER -> {
+                val r = render ?: return Result.Stopped("Render is not available in this build.")
+                when (val v = r.video(dir)) {
+                    VmVideo.There -> renderNow(r)?.let { return it }
+                    is VmVideo.Missing -> return Result.Stopped(v.reason)
+                    is VmVideo.Refused -> return Result.Stopped(v.reason)
+                }
+            }
         }
-        val how = if (stage == VmStage.SPEAK) "voice ${voices(dir).joinToString { "${it.provider} ${it.model} ${it.voice}" }}"
-            else "model ${m?.takeIf { it.isNotEmpty() } ?: "the language's own"}"
-        val runLog = listOfNotNull("stage $stage", how, "time ${(clock.now() - started).inWholeSeconds} s",
+        skipped?.let { log("RENDER skipped: $it") }
+        val how = when (stage) {
+            VmStage.TRANSCRIBE -> "model ${m?.takeIf { it.isNotEmpty() } ?: "the language's own"}"
+            VmStage.SPEAK -> "voice ${voices(dir).joinToString { "${it.provider} ${it.model} ${it.voice}" }}"
+            VmStage.RENDER -> null
+        }
+        val rendered = made?.let { "video ${it.substringAfterLast('/')}" } ?: skipped?.let { "render skipped: $it" }
+        val runLog = listOfNotNull("stage $stage", how, rendered, "time ${(clock.now() - started).inWholeSeconds} s",
             peakMemory()?.let { "peak memory $it" }, "app $app").joinToString("\n", postfix = "\n")
         log(runLog.trimEnd().lines().joinToString("\n") { "RUN $it" })
         val project = session.projectAt(dir) ?: return Result.Failed("Cannot read the project in $dir.")
@@ -88,7 +119,7 @@ class VmRun(
         val extras = listOf(PackageFile(RenderPlan.FILE, CoreJson.encodeToString(RenderPlan.serializer(), back).encodeToByteArray()),
             PackageFile(RUN_LOG, runLog.encodeToByteArray()))
         return when (val r = packages.pack(dir, folder, extras, zip, leave = plan.leftOut.map { it.path }.toSet())) {
-            is PlatformResult.Ok -> Result.Done(r.value.zip, srt)
+            is PlatformResult.Ok -> Result.Done(r.value.zip, srt, made)
             is PlatformResult.Failed -> Result.Failed(r.reason)
             is PlatformResult.Unsupported -> Result.Failed(r.reason)
         }
@@ -164,6 +195,22 @@ class VmRun(
             Result.Failed(job?.error ?: s.notice?.text(UiLanguage.ENGLISH) ?: "Speak did not finish.")
         }
     }
+}
+
+/** VM render of the project at `dir`: its left-out video first ([video]), then the screens' own export ([render], as `--render`). */
+interface VmRender {
+    suspend fun video(dir: String): VmVideo
+    suspend fun render(dir: String): PackageRenderResult
+}
+
+/** Where the left-out video stands for VM render. */
+sealed interface VmVideo {
+    /** In the project (it was there, or a given or fetched copy passed the check). */
+    data object There : VmVideo
+    /** No video given and none to fetch: [reason] says how to give it. */
+    data class Missing(val reason: String) : VmVideo
+    /** A given or fetched video is not the project's: [reason]. */
+    data class Refused(val reason: String) : VmVideo
 }
 
 /** Speaks the open project at `dir`; null = every line has its take, else why not. */

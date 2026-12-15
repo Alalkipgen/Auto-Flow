@@ -332,6 +332,7 @@ owner's own `.ts` is accepted too and rewrapped on the way in.
 
 ```
 AutoFlow --run <package.zip> --home <folder> [--out <folder>] [--lang <code>] [--model <id>]
+  [--source <file>]
 ```
 
 It unpacks the package into `--out` with its sound, opens the project with `--home` as the app
@@ -340,12 +341,16 @@ transcribe (its language and model unless `--lang` / `--model`) with the video's
 `sound.flac` (lead 0; size and length stay, so the work key and Resume match), then points it back.
 Speak runs Speak's Start (`DubVoiceModel`, the same DUB_TTS job) for every line without a current
 take, only with voices a VM runs (`VmRun.refused`): Edge, an on-device voice in `--home`, My voice
-only where its clip is; a Gemini voice stops at a gate. The Package for VM dialog asks the same
+only where its clip is; a Gemini voice stops at a gate. Render (`VmRender`) runs after speak when
+the video is at hand, or as the stage: the left-out video from `--source` (by size and length, as
+`--render`), then the same export as `--render`; without a video, speak returns its takes (`run.log`
+says render skipped) and a render stage stops. The finished video stays in `--out` (`VIDEO <path>`);
+the return leaves it out. The Package for VM dialog asks the same
 before a package that starts at speak (`RenderPackageModel.vmVoice`): a Gemini voice keeps Make off,
 and My voice waits for "The VM has my clip". It writes `<name>-back.zip` (Config only, no
 sound, the takes, the phone's `packedFrom`, `run` cleared, this app's version, `run.log` with stage,
 model or voices, time and peak memory) and, after transcribe, `<name>.srt` with the original lines. Exit 0 done (`OUTPUT <path>`), 1 failed, 2 bad arguments or a gate (missing models, a sound not
-from the video, a stage this app does not run on a VM yet). On the phone, Open package refuses a
+from the video, a video that is not the project's, no video for a render stage). On the phone, Open package refuses a
 package whose project format is newer than this app reads before anything is unpacked, and Open
 package over project says when another app version made it (`PackageOver.otherApp`). `--run` never downloads:
 `AutoFlow --fetch-models transcribe|speak --home <folder> [--lang] [--model]` fetches the speech model

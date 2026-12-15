@@ -85,8 +85,17 @@ class VmRunTest {
         null
     }
 
-    private fun vm(t: VmTranscribe? = transcribe, s: VmSpeak? = speak) =
-        VmRun(dash, session, fs, JvmRenderPackages(), t, s, app = "9.9.9", peakMemory = { "512 MB" })
+    /** The fake VM render: [video] answers, then the export lands in `exports/` and the video is copied in. */
+    private fun render(video: VmVideo) = object : VmRender {
+        override suspend fun video(dir: String) = video.also {
+            if (it == VmVideo.There) File("$dir/source").mkdirs().also { File("$dir/source/movie.mp4").writeBytes(ByteArray(100)) }
+        }
+        override suspend fun render(dir: String) =
+            PackageRenderResult.Done(File("$dir/exports/Film.mp4").apply { parentFile.mkdirs(); writeBytes(ByteArray(8)) }.path.replace('\\', '/'))
+    }
+
+    private fun vm(t: VmTranscribe? = transcribe, s: VmSpeak? = speak, r: VmRender? = null) =
+        VmRun(dash, session, fs, JvmRenderPackages(), t, s, r, app = "9.9.9", peakMemory = { "512 MB" })
 
     @Test
     fun transcribeHearsThePackagesSoundAndTheReturnKeepsThePhonesRecord() = runBlocking {
@@ -144,7 +153,42 @@ class VmRunTest {
         }
         File(dir).deleteRecursively()
         unpacked(run = "RENDER")
-        assertIs<VmRun.Result.Stopped>(vm().run(dir, out, "Film"), "render is not on a VM yet")
+        assertIs<VmRun.Result.Stopped>(vm().run(dir, out, "Film"), "render is not in this build")
+    }
+
+    @Test
+    fun renderMakesTheVideoAndTheReturnLeavesItOut(): Unit = runBlocking {
+        unpacked(run = "RENDER")
+        val done = assertIs<VmRun.Result.Done>(vm(r = render(VmVideo.There)).run(dir, out, "Film"))
+        assertEquals("$dir/exports/Film.mp4", done.video)
+        ZipFile(done.back).use { z ->
+            val names = z.entries().toList().map { it.name }
+            assertFalse(names.any { it.endsWith(".mp4") }, "neither the video nor the export rides back: $names")
+            val log = z.getInputStream(z.getEntry("Film.autoflow/run.log")).readBytes().decodeToString()
+            assertTrue("stage RENDER" in log && "video Film.mp4" in log, log)
+        }
+        File(dir).deleteRecursively()
+        unpacked(run = "RENDER")
+        val stop = assertIs<VmRun.Result.Stopped>(vm(r = render(VmVideo.Missing("give it with --source"))).run(dir, out, "Film"))
+        assertEquals("give it with --source", stop.reason)
+    }
+
+    @Test
+    fun speakRendersWhenTheVideoIsAtHand(): Unit = runBlocking {
+        unpacked(run = "SPEAK")
+        val done = assertIs<VmRun.Result.Done>(vm(r = render(VmVideo.There)).run(dir, out, "Film"))
+        assertEquals("$dir/exports/Film.mp4", done.video, "speak, then render")
+        File(dir).deleteRecursively()
+        unpacked(run = "SPEAK")
+        val takes = assertIs<VmRun.Result.Done>(vm(r = render(VmVideo.Missing("no video"))).run(dir, out, "Film"))
+        assertNull(takes.video, "the takes still go back")
+        ZipFile(takes.back).use { z ->
+            val log = z.getInputStream(z.getEntry("Film.autoflow/run.log")).readBytes().decodeToString()
+            assertTrue("render skipped: no video" in log, log)
+        }
+        File(dir).deleteRecursively()
+        unpacked(run = "SPEAK")
+        assertIs<VmRun.Result.Stopped>(vm(r = render(VmVideo.Refused("not the project's video"))).run(dir, out, "Film"))
     }
 
     @Test
