@@ -176,7 +176,8 @@ val uiModule = module {
         voiceRate = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.voiceRate) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleExportModel(get(), get(), getOrNull(), get<UiScopes>().main()) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.ChatTranslateModel(get(), get(), getOrNull(), getOrNull(), get<UiScopes>().main(),
-        uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) }) }
+        uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) }, clipboard = getOrNull(),
+        pronouns = get<io.github.alalkipgen.autoflow.ui.quality.LintChecks>().pronouns, syllablesPerSecond = promptsV2().maxSyllablesPerSecond) }
     single { io.github.alalkipgen.autoflow.ui.media.MediaTasks(getOrNull(), get<UiScopes>().main()) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber(get(), get(), getOrNull(), getOrNull(), config = get(),
         speech = getOrNull()) }

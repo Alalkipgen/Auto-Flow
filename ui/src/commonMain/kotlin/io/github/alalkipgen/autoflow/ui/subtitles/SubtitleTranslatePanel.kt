@@ -121,7 +121,7 @@ private fun TranslateDialog(model: SubtitleTranslateModel, c: SubtitleTranslateC
         // The third way: the same lines as .srt for a chat app; the answer is imported later.
         LocalChatTranslate.current?.let { chat ->
             AfText(My.breakSyllables(tr(UiText.CHAT_WAY_HINT)), muted = true, type = AfType.Caption)
-            GlassButton(My.breakSyllables(tr(UiText.CHAT_WAY)), { chat.export(c.replaceEdited); model.dismiss() }, Modifier.testTag("subtitles-translate-chat"),
+            GlassButton(My.breakSyllables(tr(UiText.CHAT_WAY)), { chat.export(c.replaceEdited, c.style, c.names); model.dismiss() }, Modifier.testTag("subtitles-translate-chat"),
                 icon = AfIcons.Regular.Export, small = true, enabled = c.lines > 0)
         }
         GlassDialogButtons(GlassDialogAction(My.breakSyllables(tr(UiText.BACK)), { model.dismiss() }, icon = AfIcons.Regular.Back, tag = "subtitles-translate-back"),

@@ -28,7 +28,9 @@ class ChatTranslateModelTest {
     private val f = SubtitlesFixture(listOf(SubtitlesFixture.Line(1_000, 2_500, "Where are you going?"),
         SubtitlesFixture.Line(3_000, 4_000, "Home."), SubtitlesFixture.Line(5_000, 6_000, "Fine.", my = "ကောင်းပြီ။")), 10_000)
     private val share = Share()
-    private val chat = ChatTranslateModel(f.session, f.fs, share, null, CoroutineScope(Dispatchers.Unconfined))
+    private val copied = mutableListOf<String>()
+    private val chat = ChatTranslateModel(f.session, f.fs, share, null, CoroutineScope(Dispatchers.Unconfined),
+        clipboard = { copied += it; PlatformResult.Ok(Unit) })
 
     init { // the third line's Burmese came from Translate: it is not sent again
         val v = SubtitleVersions(f.session, f.fs, kotlin.time.Clock.System)
@@ -128,5 +130,39 @@ class ChatTranslateModelTest {
         val plain = SubtitleTranslateModel(f.session, job, null, ToolsConfig(), scope)
         plain.ask()
         assertEquals(UiText.GEMINI_UNAVAILABLE, plain.state.value.notice?.key)
+    }
+
+    @Test
+    fun copyInstructionsCarriesTheCardsStyleAndNamesAndTheLinesOnAsk() {
+        chat.export(replaceEdited = false, style = "formal", names = listOf(io.github.alalkipgen.autoflow.core.subtitles.TranslateName(" Tom ", "တွမ်"),
+            io.github.alalkipgen.autoflow.core.subtitles.TranslateName("", "")))
+        assertEquals(listOf(io.github.alalkipgen.autoflow.core.subtitles.TranslateName("Tom", "တွမ်")), project().subtitles?.chat?.names)
+        chat.copyInstructions(withLines = false)
+        chat.copyInstructions(withLines = true)
+        val (brief, all) = copied
+        assertTrue("Formal Burmese" in brief && "- Tom = တွမ်" in brief && "Where are you going?" !in brief, brief)
+        assertTrue(all.startsWith(brief) && "00:00:01,000 --> 00:00:02,500\nWhere are you going?" in all, all)
+        assertEquals(UiText.CHAT_COPIED, chat.state.value.notice?.key)
+    }
+
+    @Test
+    fun theLinesLeftGoOutAgainAfterFill() {
+        chat.export(replaceEdited = false)
+        chat.check(f.dir, answer("ဘယ်သွားမလို့လဲ။", "Home."))
+        chat.fill()
+        assertEquals(1, chat.state.value.left)
+        chat.exportLeft()
+        assertEquals(1, ChatTranslate.parse(f.fs.read(share.shared.last()).decodeToString()).size)
+        assertNotNull(project().subtitles?.chat)
+    }
+
+    @Test
+    fun aLongFilmWaitsForOnePartAtATime() {
+        val long = SubtitlesFixture((0 until 130).map { SubtitlesFixture.Line(it * 2_000L, it * 2_000L + 1_000, "Line $it") }, 300_000)
+        val m = ChatTranslateModel(long.session, long.fs, share, null, CoroutineScope(Dispatchers.Unconfined))
+        m.export(replaceEdited = false)
+        val wait = assertNotNull(long.session.projectAt(long.dir)?.subtitles?.chat)
+        assertEquals(200_000L, wait.toMs)
+        assertEquals(100 to 130, m.counts(long.dir, wait))
     }
 }

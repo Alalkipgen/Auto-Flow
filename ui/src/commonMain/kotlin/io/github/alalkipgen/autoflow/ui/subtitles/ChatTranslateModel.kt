@@ -11,6 +11,12 @@ import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleExport
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleTranslate
 import io.github.alalkipgen.autoflow.core.subtitles.TranslatedLine
+import io.github.alalkipgen.autoflow.core.dubbing.DubCast
+import io.github.alalkipgen.autoflow.core.prompt.StoryFacts
+import io.github.alalkipgen.autoflow.core.prompt.StoryMemory
+import io.github.alalkipgen.autoflow.core.subtitles.TranslateName
+import io.github.alalkipgen.autoflow.core.text.BurmesePronouns
+import io.github.alalkipgen.autoflow.platform.Clipboard
 import io.github.alalkipgen.autoflow.platform.FilePicker
 import io.github.alalkipgen.autoflow.platform.FileShare
 import io.github.alalkipgen.autoflow.platform.PlatformResult
@@ -32,8 +38,9 @@ import kotlin.time.Clock
 /** The answer's [good] lines, waiting for Fill, and the [bad] lines that would stay as they are. */
 data class ChatConfirm(val good: List<TranslatedLine>, val bad: List<ChatTranslate.Issue>)
 
+/** [left] lines still without Burmese after Fill, sent again like [again] ("Export the lines left"). */
 data class ChatTranslateUi(val dir: String? = null, val path: String? = null, val paste: String? = null,
-    val confirm: ChatConfirm? = null, val notice: UiNotice? = null, val ok: Boolean = false)
+    val confirm: ChatConfirm? = null, val notice: UiNotice? = null, val ok: Boolean = false, val left: Int = 0, val again: ChatExport? = null)
 
 /**
  * Translate with a chat app (docs/specs/vm-work.md): Translate's lines go out as `.srt` (shared, or shown in their
@@ -49,6 +56,11 @@ class ChatTranslateModel(
     private val scope: CoroutineScope,
     private val clock: Clock = Clock.System,
     private val uiLanguage: () -> UiLanguage = { UiLanguage.ENGLISH },
+    private val clipboard: Clipboard? = null,
+    /** `config/pronouns.json`, for who speaks to whom in a Dubbing project's instructions. */
+    private val pronouns: BurmesePronouns = BurmesePronouns(),
+    /** Lint's syllables a second, for a dub line's room. */
+    private val syllablesPerSecond: Double = 4.0,
 ) {
     private val versions = SubtitleVersions(session, fs, clock)
     private val _state = MutableStateFlow(ChatTranslateUi())
@@ -59,19 +71,54 @@ class ChatTranslateModel(
     /** The export of [project] waiting for its answer, if any. */
     fun waiting(project: Project?): ChatExport? = project?.subtitles?.chat
 
-    /** "Chat app (.srt)": writes the lines Translate would send, keeps what went out in the project, then shares it. */
-    fun export(replaceEdited: Boolean) {
+    /**
+     * "Chat app (.srt)": writes the lines Translate would send (a long film: its first [ChatTranslate.PART_LINES]), keeps
+     * what went out in the project with the card's [style] and [names], then shares it.
+     */
+    fun export(replaceEdited: Boolean, style: String = "", names: List<TranslateName> = emptyList()) {
         val open = session.open ?: return
         val current = open.project.subtitles?.current ?: return
         val doc = versions.read(open.dir, current) ?: return say(open.dir, UiNotice(UiText.CANNOT_READ_FILE))
-        if (ChatTranslate.lines(doc, replaceEdited).isEmpty()) return say(open.dir, UiNotice(UiText.SUB_TRANSLATE_NOTHING))
-        val chat = ChatExport(current, replaceEdited)
+        val all = ChatTranslate.lines(doc, replaceEdited)
+        if (all.isEmpty()) return say(open.dir, UiNotice(UiText.SUB_TRANSLATE_NOTHING))
+        val chat = ChatExport(current, replaceEdited, toMs = ChatTranslate.partEnd(all), style = style,
+            names = names.map { TranslateName(it.from.trim(), it.my.trim()) }.filter { it.from.isNotEmpty() && it.my.isNotEmpty() })
         val path = write(open, chat, doc) ?: return
         when (val r = session.update(open.dir, open.project.id) { it.copy(subtitles = (it.subtitles ?: SubtitlesTool()).copy(chat = chat)) }) {
             is CoreResult.Err -> return say(open.dir, UiNotice(UiText.RESULT_DETAIL, "detail" to r.error.message))
             is CoreResult.Ok -> _state.value = ChatTranslateUi(open.dir, path = path)
         }
         if (sharesFiles) share()
+    }
+
+    /** Export the lines left (or the next part) after Fill, as the last export went out. */
+    fun exportLeft() { _state.value.again?.let { export(it.replaceEdited, it.style, it.names) } }
+
+    /** The lines in the file and all Translate would send with its settings (more = a long film's part). */
+    fun counts(dir: String, chat: ChatExport): Pair<Int, Int>? = versions.read(dir, chat.version)?.let {
+        ChatTranslate.lines(it, chat.replaceEdited, chat.fromMs, chat.toMs).size to ChatTranslate.lines(it, chat.replaceEdited).size
+    }
+
+    /**
+     * Copy instructions: the rule pack for the lines sent (style, names, a Dubbing project's story memory and who
+     * speaks to whom, the length rule); [withLines] adds the `.srt` text for chat apps that take no files.
+     */
+    fun copyInstructions(withLines: Boolean) {
+        val open = session.open ?: return
+        val chat = open.project.subtitles?.chat ?: return
+        val doc = versions.read(open.dir, chat.version) ?: return say(open.dir, UiNotice(UiText.CANNOT_READ_FILE))
+        val sent = ChatTranslate.lines(doc, chat.replaceEdited, chat.fromMs, chat.toMs)
+        val p = open.project
+        val dub = p.dubbing
+        val brief = ChatTranslate.Brief(chat.style, chat.names,
+            memory = dub?.let { StoryMemory.facts(p.characters, withNames = true) } ?: StoryFacts(),
+            cast = dub?.speakers?.takeIf { it.isNotEmpty() }?.let { DubCast.of(doc, it, p.characters, pronouns) },
+            syllablesPerSecond = syllablesPerSecond.takeIf { dub != null })
+        val text = ChatTranslate.instructions(doc, sent, brief) + if (withLines) "\n" + ChatTranslate.srt(sent) else ""
+        val copied = clipboard?.copyText(text) is PlatformResult.Ok
+        _state.value = ChatTranslateUi(open.dir, path = _state.value.path.takeIf { _state.value.dir == open.dir },
+            notice = UiNotice(if (copied) UiText.CHAT_COPIED else UiText.COPY_FAILED_FIELD, "field" to UiText.CHAT_INSTRUCTIONS.text(uiLanguage())),
+            ok = copied)
     }
 
     /** Shares the exported file again (written again when it is gone). */
@@ -133,11 +180,13 @@ class ChatTranslateModel(
         val dir = _state.value.dir ?: return
         val c = _state.value.confirm ?: return
         val open = session.open?.takeIf { it.dir == dir } ?: return
+        val chat = open.project.subtitles?.chat
         val current = open.project.subtitles?.current?.let { versions.read(dir, it) } ?: return say(dir, UiNotice(UiText.CANNOT_READ_FILE))
         val (doc, n) = SubtitleTranslate.apply(current, c.good)
         if (n == 0) return say(dir, UiNotice(UiText.CHAT_CHANGED))
         when (val r = versions.save(dir, doc.copy(source = SubtitleDoc.SOURCE_EDIT)) { it.copy(subtitles = it.subtitles?.copy(chat = null)) }) {
-            is CoreResult.Ok -> _state.value = ChatTranslateUi(dir, notice = UiNotice(UiText.SUB_TRANSLATE_DONE, "n" to n), ok = true)
+            is CoreResult.Ok -> _state.value = ChatTranslateUi(dir, notice = UiNotice(UiText.SUB_TRANSLATE_DONE, "n" to n), ok = true,
+                left = chat?.let { ChatTranslate.lines(r.value.second, it.replaceEdited).size } ?: 0, again = chat)
             is CoreResult.Err -> say(dir, UiNotice(UiText.RESULT_DETAIL, "detail" to r.error.message))
         }
     }

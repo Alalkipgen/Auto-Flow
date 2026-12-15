@@ -2,6 +2,8 @@ package io.github.alalkipgen.autoflow.core.subtitles
 
 import io.github.alalkipgen.autoflow.core.recap.Srt
 import io.github.alalkipgen.autoflow.core.recap.SrtCue
+import io.github.alalkipgen.autoflow.core.config.PronounWords
+import io.github.alalkipgen.autoflow.core.prompt.StoryFacts
 import io.github.alalkipgen.autoflow.core.text.BurmeseLint
 
 /**
@@ -89,6 +91,70 @@ object ChatTranslate {
             if (problem == null) good += TranslatedLine(c.id, text, myHash(c.text)) else bad += Issue(k + 1, problem)
         }
         return Check.Ok(good, bad)
+    }
+
+    /** A long film goes out in parts of at most this many lines (a chat app stops halfway through long Burmese). */
+    const val PART_LINES = 100
+
+    /** Where the first part of [lines] ends: the start of line [PART_LINES] + 1, null when they all fit in one part. */
+    fun partEnd(lines: List<SubtitleCue>): Long? = lines.getOrNull(PART_LINES)?.startMs
+
+    /** What the chat app is told beside the lines: the text service's rule pack in plain words. */
+    data class Brief(
+        /** `formal`, else everyday spoken Burmese. */
+        val style: String = "",
+        val names: List<TranslateName> = emptyList(),
+        val memory: StoryFacts = StoryFacts(),
+        val cast: TranslateCast? = null,
+        /** Dubbing: lint's syllables a second, a line's room running to the next line's start; null = read on screen. */
+        val syllablesPerSecond: Double? = null,
+    )
+
+    /** "Copy instructions": the rules for [sent] (cues numbered as in the file), from [doc] for the dub's rooms. */
+    fun instructions(doc: SubtitleDoc, sent: List<SubtitleCue>, brief: Brief): String = buildString {
+        val n = sent.size
+        fun section(title: String, rows: List<String>) { if (rows.isNotEmpty()) { appendLine(); appendLine(title); rows.forEach { appendLine("- $it") } } }
+        appendLine("Translate these $n subtitle lines (.srt) into natural Burmese, " +
+            if (brief.syllablesPerSecond != null) "to be spoken over the picture as a dub." else "to be read on screen.")
+        section("Answer", listOf("Only the same .srt: the same $n cues, the same numbers and the same times. Change only the text.",
+            "Burmese in Unicode, not Zawgyi. No letters of another script, no notes, no Markdown.",
+            "If the answer gets too long, stop after a whole cue and say so; the rest is sent again."))
+        section("Style", listOf(if (brief.style == "formal") "Formal Burmese, as it is written." else "Everyday spoken Burmese, as people talk."))
+        section("Names (the same in every line)", brief.names.map { "${it.from} = ${it.my}" })
+        section("Characters (facts: use these Burmese names exactly; keep gender, age and relations in how they speak)", brief.memory.confirmed)
+        section("Hints (they may be wrong; never state them as fact)", brief.memory.suggested)
+        brief.cast?.let { section("Who speaks to whom", cast(it, sent)) }
+        val rate = brief.syllablesPerSecond
+        section("Length", if (rate == null) listOf("Keep each line about as short as the original; it must be read in its time.")
+        else {
+            val starts = SubtitleOps.sort(doc).cues.map { it.startMs }
+            listOf("Each line must fit its time; its room runs to the next line's start. At most these syllables (cue: syllables): " +
+                sent.withIndex().joinToString(", ") { (k, c) ->
+                    val room = (starts.firstOrNull { it > c.startMs } ?: c.endMs) - c.startMs
+                    "${k + 1}: ${maxOf(1L, (room / 1000.0 * rate).toLong())}"
+                })
+        })
+    }
+
+    private fun cast(cast: TranslateCast, sent: List<SubtitleCue>): List<String> {
+        val lines = sent.withIndex().mapNotNull { (k, c) -> cast.lines[c.id]?.let { k + 1 to it } }
+        if (lines.isEmpty()) return emptyList()
+        val named = lines.flatMap { listOfNotNull(it.second.speaker, it.second.listener) }.toSet()
+        val speakers = cast.speakers.filter { it.id in named }.joinToString("; ") { s ->
+            s.id + (if (s.nameMy.isNotBlank()) " = ${s.nameMy}" else "") + " (" + listOfNotNull(s.gender.name.lowercase(), s.ageGroup.name.lowercase(),
+                s.relationsMy, "a guess".takeIf { !s.confirmed }).joinToString(", ") + ")"
+        }
+        fun words(w: PronounWords) = "I = ${w.iPolite.firstOrNull() ?: "-"} (polite) or ${w.iClose.firstOrNull() ?: "-"} (close), " +
+            "you = ${w.youPolite.firstOrNull() ?: "-"} (polite) or ${w.youClose.firstOrNull() ?: "-"} (close)"
+        val pairs = lines.mapNotNull { (_, l) -> l.listener?.let { l.speaker to it } }.toSet()
+        return listOfNotNull("Speakers: $speakers",
+            "Lines (cue: speaker to listener): " + lines.joinToString(", ") { (k, l) -> "$k: ${l.speaker}" + (l.listener?.let { " to $it" } ?: "") },
+            "A male speaker says ${words(cast.male)}; a female speaker says ${words(cast.female)}.",
+            "Polite to elders, strangers and anyone the speaker respects; close between friends, close family and to someone " +
+                "younger. A speaker of unknown gender says no word for \"I\" or \"you\": use the name or the role. A speaker to " +
+                "listener pair keeps one register in every line.",
+            cast.pairs.filter { (it.speaker to it.listener) in pairs }.takeIf { it.isNotEmpty() }
+                ?.joinToString(", ", "Registers so far: ") { "${it.speaker} to ${it.listener}: ${it.register.name.lowercase()}" })
     }
 
     /** The text service's length rule (the same as `SubtitleTranslator.maxLength`). */
