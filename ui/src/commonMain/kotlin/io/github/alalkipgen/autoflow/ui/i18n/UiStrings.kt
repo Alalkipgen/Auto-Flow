@@ -2362,6 +2362,8 @@ enum class UiText(val en: String, val my: String?) {
     PACKAGE_VM_NOTHING("Nothing for the VM yet: translate and approve the script here first.",
         "VM အတွက် လုပ်စရာ မရှိသေးဘူး: ဒီမှာ ဘာသာပြန်ပြီး script ကို အရင် အတည်ပြုပါ။"),
     PACKAGE_VM_MAKE("Make package", "Package လုပ်မယ်"),
+    PACKAGE_VM_NO_SOUND("The video's sound could not be written for the VM, so no package was made. Check that ffmpeg works and the video has sound.",
+        "VM အတွက် ဗီဒီယိုရဲ့ အသံကို မထုတ်နိုင်လို့ package မလုပ်ရသေးဘူး။ ffmpeg အလုပ်လုပ်လား၊ ဗီဒီယိုမှာ အသံပါလား စစ်ပါ။"),
     // Home (DESIGN.md): greeting, hero, "All ›" links, Resume and the create / tool tile captions.
     HOME_QUICK_CHIP("Quick", "အမြန်"),
     HOME_HERO_TITLE("Movie Recap in one flow", "Movie Recap တစ်ဆက်တည်း လုပ်မယ်"),

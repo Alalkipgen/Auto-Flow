@@ -21,6 +21,7 @@ import io.github.alalkipgen.autoflow.ui.i18n.UiText
 import io.github.alalkipgen.autoflow.ui.projects.OpenProject
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import io.github.alalkipgen.autoflow.ui.settings.BackupModel
+import io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -76,6 +77,10 @@ data class RenderPlan(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val run: String? = null,
+    /** Sound in package: the left-out video's sound ([PackageFile.SOUND]) when the VM transcribes. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val sound: PackageSound? = null,
 ) {
     companion object {
         const val FORMAT = "autoflow-render"
@@ -113,6 +118,14 @@ data class RenderPlan(
 @SerialName("PackedFrom")
 data class PackedFrom(val projectId: String, val updatedAt: Instant)
 
+/**
+ * Sound in package: [file] in the package's project folder holds the sound of the video [videoKey] (size-length, as
+ * transcribe keys its work), 16 kHz mono FLAC on the picture's timeline (read with lead 0).
+ */
+@Serializable
+@SerialName("PackageSound")
+data class PackageSound(val file: String, val videoKey: String, val durationMs: Long)
+
 /** The Render package card's state for the project at [dir]. [progress] 0–1 while writing. */
 data class RenderPackageUi(val dir: String? = null, val busy: Boolean = false, val progress: Float = 0f, val zip: String? = null,
     val notice: UiNotice? = null, val ok: Boolean = false)
@@ -133,6 +146,8 @@ class RenderPackageModel(
     private val app: String = "",
     /** A video's length (ffprobe), for a Config only package's Music Video shots; null when it cannot be read. */
     private val length: suspend (String) -> Long? = { null },
+    /** Writes a video's sound for Sound in package ([MediaTools.packageSound][io.github.alalkipgen.autoflow.ui.media.MediaTools.packageSound]). */
+    private val packageSound: (suspend (video: String, out: String, leadMs: Long) -> Boolean)? = null,
 ) {
     private val _state = MutableStateFlow(RenderPackageUi())
     val state: StateFlow<RenderPackageUi> = _state.asStateFlow()
@@ -154,14 +169,27 @@ class RenderPackageModel(
         val name = "${safeName(open.project.name)}-${if (configOnly) "config-only" else "render-package"}.zip"
         val zip = joinPath(joinPath(open.dir, EXPORTS_DIR), name)
         _state.value = RenderPackageUi(open.dir, busy = true)
+        val soundFile = joinPath(joinPath(open.dir, ProjectSession.CACHE_DIR), PackageFile.SOUND)
         val run = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 val left = if (configOnly) ConfigOnly.plan(open.project, open.dir, fs, length) else ConfigOnly.Plan(emptySet(), emptyList())
+                // Sound in package: the VM transcribes from the video's sound, written next to the project and packed.
+                val sound = if (configOnly && plan.run == VmStage.TRANSCRIBE.name) {
+                    val video = open.project.subtitles?.video
+                    val write = packageSound
+                    if (video == null || write == null) { _state.value = RenderPackageUi(open.dir, notice = UiNotice(UiText.PACKAGE_VM_NO_SOUND)); return@launch }
+                    runCatching { fs.createDirectories(soundFile.substringBeforeLast('/')) }
+                    if (!write(joinPath(open.dir, video.file), soundFile, video.audioLeadMs)) {
+                        _state.value = RenderPackageUi(open.dir, notice = UiNotice(UiText.PACKAGE_VM_NO_SOUND)); return@launch
+                    }
+                    PackageSound(PackageFile.SOUND, VideoTranscriber.videoKey(video), video.durationMs)
+                } else null
                 val full = plan.copy(format = RenderPlan.FORMAT, app = app, font = fontPath, lexicon = lexicon().confirmed, leftOut = left.wanted,
-                    packedFrom = PackedFrom(open.project.id, open.project.updatedAt))
+                    packedFrom = PackedFrom(open.project.id, open.project.updatedAt), sound = sound)
                 val extras = listOfNotNull(
                     PackageFile(RenderPlan.FILE, CoreJson.encodeToString(RenderPlan.serializer(), full).encodeToByteArray()),
                     font?.let { PackageFile(fontPath!!, it.bytes) },
+                    sound?.let { PackageFile(it.file, ByteArray(0), file = soundFile) },
                 )
                 val r = p.pack(open.dir, folder, extras, zip, { pr -> _state.update { if (it.dir == open.dir) it.copy(progress = pr.fraction) else it } },
                     leave = left.leave)
@@ -181,6 +209,7 @@ class RenderPackageModel(
             } catch (e: Exception) {
                 _state.value = RenderPackageUi(open.dir, notice = UiNotice(UiText.RESULT_DETAIL, "detail" to (e.message ?: e::class.simpleName.orEmpty())))
             } finally {
+                runCatching { if (fs.exists(soundFile)) fs.deleteFile(soundFile) }
                 // Stopped or failed too: Make package comes back, unless a newer run owns the card now.
                 if (job === coroutineContext[Job]) _state.update { if (it.dir == open.dir && it.busy) it.copy(busy = false) else it }
             }

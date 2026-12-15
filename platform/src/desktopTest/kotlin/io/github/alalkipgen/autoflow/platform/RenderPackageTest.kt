@@ -157,6 +157,26 @@ class RenderPackageTest {
         assertEquals(listOf("Film.autoflow", "out"), tmp.list()!!.sorted(), "no unpack folder is left next to the project")
     }
 
+    /** Sound in package: an extra read from its file goes in; a project never keeps one or packs its own. */
+    @Test
+    fun theSoundGoesInThePackageButNeverIntoAProject() = runTest {
+        val dir = project()
+        file("Film.autoflow/sound.flac", ByteArray(50) { 1 })
+        val plain = File(tmp, "out/plain.zip")
+        assertIs<PlatformResult.Ok<PackedProject>>(JvmRenderPackages().pack(dir.path, "Film.autoflow", emptyList(), plain.path))
+        ZipFile(plain).use { z -> assertEquals(null, z.getEntry("Film.autoflow/sound.flac"), "a project's own sound is never packed") }
+        val sound = file("cache/sound.flac", ByteArray(70) { 2 })
+        val zip = File(tmp, "out/vm.zip")
+        assertIs<PlatformResult.Ok<PackedProject>>(JvmRenderPackages().pack(dir.path, "Film.autoflow",
+            listOf(PackageFile(PackageFile.SOUND, ByteArray(0), file = sound.path)), zip.path))
+        ZipFile(zip).use { z -> assertContentEquals(sound.readBytes(), z.getInputStream(z.getEntry("Film.autoflow/sound.flac")).readBytes()) }
+        val restored = assertIs<PlatformResult.Ok<List<RestoredProject>>>(JvmRenderPackages().unpack(zip.path, File(tmp, "other").path)).value
+        assertFalse(File(tmp, "other/${restored.single().folder}/sound.flac").exists(), "opening leaves it out")
+        File(dir, "sound.flac").delete()
+        assertIs<PlatformResult.Ok<Unit>>(JvmRenderPackages().unpackOver(zip.path, dir.path))
+        assertFalse(File(dir, "sound.flac").exists(), "over a project too")
+    }
+
     @Test
     fun aDamagedPackageChangesNothingOverAProject() = runTest {
         val dir = project()
