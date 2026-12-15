@@ -148,6 +148,7 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
     val speechLexicon = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.quality.SpeechLexicon>() }
     val lintChecks = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.quality.LintChecks>() }
     val storyMemory = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.memory.StoryMemoryModel>() }
+    val chatTranslate = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.subtitles.ChatTranslateModel>() }
     val timingStrips = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.quality.TimingStrips>() }
     val lexiconSuggestions = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ui.quality.LexiconSuggestions>() }
     val manualDesk = remember(koin) { koin.getOrNull<io.github.alalkipgen.autoflow.ai.manual.ManualDesk>() }
@@ -177,6 +178,7 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
             io.github.alalkipgen.autoflow.ui.quality.LocalSpeechLexicon provides speechLexicon,
             io.github.alalkipgen.autoflow.ui.quality.LocalLintChecks provides lintChecks,
             io.github.alalkipgen.autoflow.ui.memory.LocalStoryMemory provides storyMemory,
+            io.github.alalkipgen.autoflow.ui.subtitles.LocalChatTranslate provides chatTranslate,
             io.github.alalkipgen.autoflow.ui.quality.LocalTimingStrips provides timingStrips,
             io.github.alalkipgen.autoflow.ui.quality.LocalLexiconSuggestions provides lexiconSuggestions,
             // The cost rates of config/models.json for the confirm cards' ≈ tokens.

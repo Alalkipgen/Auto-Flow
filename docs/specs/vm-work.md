@@ -214,6 +214,9 @@ What to build (`:core`, pure)
 Where it sits
 - Translate step, both tools: a third way beside the text service and Manual AI, "Chat app (.srt)":
   export and instructions → "Waiting for the translated file" → Import (file or paste) or Cancel.
+  It is offered even without a text service (Start stays off). The export goes to `exports/` as
+  `<project>-orig-<version>-chat.srt`; the wait is `subtitles.chat` (version, "Also replace my
+  edits", time range), cleared by Fill or Cancel. Back on the Fill confirm keeps the wait.
 - VM: the VM writes the original `.srt` beside the return package; import, review and approval happen
   on the phone. The VM never imports a translation and goes straight to voices.
 
@@ -225,7 +228,7 @@ Traps
 - No brief means long lines and mixed pronouns; Dub script review catches them before any voice.
 
 Done when
-- The exported file imported unchanged is refused (other script) and nothing changes.
+- The exported file imported unchanged is refused (not Burmese) and nothing changes.
 - Every refusal above has a test and leaves `project.json` and the artifacts unchanged.
 - One owner clip translated in the Gemini, ChatGPT and Claude apps imports with every line filled and
   ids, times and speakers unchanged, or is refused with the right cue named.

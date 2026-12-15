@@ -175,6 +175,8 @@ val uiModule = module {
         rates = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates(),
         voiceRate = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.voiceRate) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleExportModel(get(), get(), getOrNull(), get<UiScopes>().main()) }
+    single { io.github.alalkipgen.autoflow.ui.subtitles.ChatTranslateModel(get(), get(), getOrNull(), getOrNull(), get<UiScopes>().main(),
+        uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) }) }
     single { io.github.alalkipgen.autoflow.ui.media.MediaTasks(getOrNull(), get<UiScopes>().main()) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber(get(), get(), getOrNull(), getOrNull(), config = get(),
         speech = getOrNull()) }
@@ -264,7 +266,8 @@ val uiModule = module {
         rates = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates(),
         onDevice = getOrNull(), budget = { runBudget() }) }
     single { io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranslateModel(get(), get(), getOrNull(), get(), get<UiScopes>().main(),
-        rates = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates(), budget = { runBudget() }) }
+        rates = getOrNull<io.github.alalkipgen.autoflow.ai.config.ModelConfig>()?.cost ?: io.github.alalkipgen.autoflow.ai.usage.CostRates(), budget = { runBudget() },
+        chat = true) }
     // Quick Subtitles / Quick Dub drive the same step models.
     single { io.github.alalkipgen.autoflow.ui.quick.ProjectOpenRequests() }
     single {

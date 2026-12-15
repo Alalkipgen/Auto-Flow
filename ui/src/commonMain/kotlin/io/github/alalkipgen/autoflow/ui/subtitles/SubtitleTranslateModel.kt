@@ -25,7 +25,9 @@ data class SubtitleTranslateConfirm(val lines: Int, val requests: Int, val style
     /** Manual AI for this run — copy each request, paste the answer; nothing is sent. */
     val manual: Boolean = false,
     /** The characters of the lines sent, for the ≈ tokens. */
-    val chars: Long = 0)
+    val chars: Long = 0,
+    /** A text service is set up; false = only a chat app can translate (Start stays off). */
+    val service: Boolean = true)
 
 data class SubtitleTranslateUi(val dir: String? = null, val confirm: SubtitleTranslateConfirm? = null, val notice: UiNotice? = null,
     val ok: Boolean = false, val retry: Boolean = false, val refused: Boolean = false)
@@ -45,6 +47,8 @@ class SubtitleTranslateModel(
     private val rates: io.github.alalkipgen.autoflow.ai.usage.CostRates = io.github.alalkipgen.autoflow.ai.usage.CostRates(),
     /** Settings → AI's run budget: Start refuses a run past its cap, and the job pauses before a batch that would pass it. */
     private val budget: () -> RunBudget = { RunBudget() },
+    /** Translate with a chat app is offered: the confirm opens even without a text service. */
+    private val chat: Boolean = false,
 ) {
     private val _state = MutableStateFlow(SubtitleTranslateUi())
     val state: StateFlow<SubtitleTranslateUi> = _state.asStateFlow()
@@ -62,13 +66,13 @@ class SubtitleTranslateModel(
     /** "Translate to Burmese" (and Retry after a failed batch): counts the lines without Burmese, then shows the confirm card. */
     fun ask(): Job? {
         val open = session.open ?: return null
-        val t = translate?.takeIf { it.available && runner != null } ?: return say(open.dir, UiNotice(UiText.GEMINI_UNAVAILABLE))
+        val t = translate?.takeIf { available || chat } ?: return say(open.dir, UiNotice(UiText.GEMINI_UNAVAILABLE))
         if (jobOf(open.dir, jobs.value) != null) return say(open.dir, UiNotice(UiText.JOB_ALREADY_RUNNING))
         val p = t.plan(open.dir, replaceEdited = false) ?: return null
         if (p.lines == 0 && (t.plan(open.dir, replaceEdited = true)?.lines ?: 0) == 0) return say(open.dir, UiNotice(UiText.SUB_TRANSLATE_NOTHING), ok = true)
         plan = p
         _state.value = SubtitleTranslateUi(open.dir, confirm = SubtitleTranslateConfirm(p.lines, p.requests, config.translate.style,
-            names[open.dir] ?: emptyList(), replaceEdited = false, chars = p.chars))
+            names[open.dir] ?: emptyList(), replaceEdited = false, chars = p.chars, service = available))
         return null
     }
 
@@ -94,7 +98,7 @@ class SubtitleTranslateModel(
 
     /** Start on the confirm card: the job of this project; the Burmese arrives as one new version when every batch is in. */
     fun start(): Job? {
-        val c = _state.value.confirm?.takeIf { it.lines > 0 } ?: return null
+        val c = _state.value.confirm?.takeIf { it.lines > 0 && it.service } ?: return null
         val p = plan ?: return null
         val dir = _state.value.dir ?: return null
         val t = translate ?: return null
