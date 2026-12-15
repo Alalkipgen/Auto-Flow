@@ -176,6 +176,7 @@ class SubtitlesModel(
                 hasAudio = info.hasAudio,
                 audioLeadMs = info.audioLeadMs,
                 originalSizeBytes = if (path != copy) copied else 0L,
+                link = io.github.alalkipgen.autoflow.ui.link.LinkImport.linkOf(fs, from),
             )
             val saved = session.update(folder, session.open?.project?.id ?: return@launch fail(null)) {
                 // Quick Subtitles / Quick Dub start on their one Quick card once the video is in.

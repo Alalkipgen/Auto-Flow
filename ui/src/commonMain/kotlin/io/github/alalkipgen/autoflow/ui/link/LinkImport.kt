@@ -93,6 +93,8 @@ class LinkImport(
                         if (sound != null && !merge(picture, sound, out)) return@withContext fail(made, LinkFailure.CHANGED, "merge")
                         if (!checked(out, found.durationMs, needsSound = found.site != LinkSite.DIRECT)) return@withContext fail(made, LinkFailure.CHANGED, "check")
                         made.filter { it != out }.forEach(files::clear)
+                        // The import keeps the link in the project (SourceVideo.link), read from next to the file.
+                        runCatching { fs.writeDurably(out + LINK_SUFFIX, look.target.url.encodeToByteArray()) }
                         return@withContext Fetched.Ok(out)
                     }
                     LinkFetch.Expired -> {
@@ -143,5 +145,12 @@ class LinkImport(
         /** Under the app folder; emptied when a download starts. */
         const val DIR = "cache/linkimport"
         private const val MERGE_TIMEOUT_MS = 30 * 60_000L
+
+        /** Next to a downloaded video: the link it came from. */
+        const val LINK_SUFFIX = ".link"
+
+        /** The link the video at [path] was downloaded from by Link import, or null (a picked file). */
+        fun linkOf(fs: FileSystem, path: String): String? =
+            runCatching { fs.read(path + LINK_SUFFIX).decodeToString().trim().ifEmpty { null } }.getOrNull()
     }
 }

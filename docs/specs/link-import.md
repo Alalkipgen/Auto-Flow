@@ -33,7 +33,8 @@ with "This link is not a single video the app can import".
 3. The disk check runs: the stated bytes × 2 (the parts and the merged file) plus 0.5 GB
    (`DubLengthEstimate.DISK_MARGIN_BYTES`). A refusal shows both sizes in GB, like `MovieDisk`.
 4. **Download** fetches the parts, merges them with a stream copy, probes the result, then runs the
-   normal import into the project. The parts are deleted.
+   normal import into the project. The parts are deleted. The project keeps the link
+   (`SourceVideo.link`, from `<file>.link` next to the download), so VM render can fetch it again.
 5. Cancelling or any failure deletes every temporary file.
 
 ## Format choice

@@ -68,6 +68,8 @@ class LinkDialogHostTest {
         val path = r.value.single()
         assertTrue(path.startsWith("/app/cache/linkimport/link-") && path.endsWith(".mp4"), path)
         assertTrue(fs.exists(path))
+        assertTrue(LinkImport.linkOf(fs, path)!!.contains("dQw4w9WgXcQ"), "the link is kept next to the file for the import")
+        assertNull(LinkImport.linkOf(fs, "/movies/a.mp4"), "a picked file has none")
         assertNull(host.state.value, "the dialog closes with the answer")
     }
 
