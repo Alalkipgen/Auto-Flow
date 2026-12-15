@@ -338,7 +338,10 @@ transcribe (its language and model unless `--lang` / `--model`) with the video's
 It writes `<name>-back.zip` (Config only, no sound, the phone's `packedFrom`, `run` cleared, this
 app's version, `run.log` with stage, model, time and peak memory) and `<name>.srt` with the original
 lines. Exit 0 done (`OUTPUT <path>`), 1 failed, 2 bad arguments or a gate (missing models, a sound not
-from the video, a stage this app does not run on a VM yet).
+from the video, a stage this app does not run on a VM yet). `--run` never downloads:
+`AutoFlow --fetch-models transcribe --home <folder> [--lang] [--model]` fetches the speech model and
+Silero VAD into that home first (the app's own pinned download; exit 0 ready, 1 failed, 2 bad
+arguments or not for this computer).
 
 Exit codes: 0 done (the file is printed as `OUTPUT <path>`), 1 the render failed (`FAILED …`), 2 bad
 arguments or not a package. It needs only ffmpeg and no key; it uses its own app folder. The Linux

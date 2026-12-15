@@ -46,6 +46,10 @@ fun main(args: Array<String>) {
         System.setProperty("java.awt.headless", "true")
         exitProcess(VmRunCommand.run(args.toList()))
     }
+    if (args.firstOrNull() == VmRunCommand.FETCH) {
+        System.setProperty("java.awt.headless", "true")
+        exitProcess(VmRunCommand.fetch(args.toList()))
+    }
     // `--render` / `--help` run on the command line, without the window.
     if (HeadlessRender.wanted(args)) {
         System.setProperty("java.awt.headless", "true")

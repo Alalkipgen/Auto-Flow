@@ -13,6 +13,8 @@ import java.io.PrintStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.zip.ZipFile
+import io.github.alalkipgen.autoflow.ui.ondevice.ModelSetStatus
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.koin.core.KoinApplication
 import org.koin.dsl.koinApplication
@@ -27,6 +29,7 @@ import org.koin.dsl.koinApplication
  */
 object VmRunCommand {
     const val FLAG = "--run"
+    const val FETCH = "--fetch-models"
     const val LOG = "autoflow-run.log"
     const val OK = 0
     const val FAILED = 1
@@ -42,7 +45,15 @@ object VmRunCommand {
           --lang   the spoken language (default: the one picked on the phone)
           --model  the on-device speech model (default: the one picked on the phone)
         Needs ffmpeg on PATH (Linux: sudo apt install ffmpeg).
+
+        Usage: AutoFlow --fetch-models transcribe --home <folder> [--lang <code>] [--model <id>]
+
+          Fetches the on-device models a run needs into --home (pinned SHA-256; a part fetched is kept).
+          transcribe  the speech model of --lang (default: my) and Silero VAD
     """.trimIndent()
+
+    /** What `--fetch-models` can fetch. */
+    val TASKS = listOf("transcribe")
 
     data class Args(val input: File, val home: File, val out: File?, val lang: String?, val model: String?)
 
@@ -105,6 +116,52 @@ object VmRunCommand {
             }
         } catch (e: Exception) {
             return fail("${e::class.simpleName}: ${e.message}", FAILED)
+        } finally {
+            app?.let { stopBackgroundWork(it.koin); it.close() }
+            if (previousHome == null) System.clearProperty(AppDirs.HOME_OVERRIDE_PROPERTY) else System.setProperty(AppDirs.HOME_OVERRIDE_PROPERTY, previousHome)
+        }
+    }
+
+    /**
+     * `--fetch-models <task> --home <folder> [--lang] [--model]`: the on-device models of [TASKS] into the home that `--run`
+     * uses (`--run` never downloads). Exit 0 here, 1 the download failed, 2 bad arguments or not for this computer.
+     */
+    fun fetch(args: List<String>, out: PrintStream = System.out, err: PrintStream = System.err): Int {
+        val rest = args.drop(1)
+        val task = rest.firstOrNull()?.takeIf { !it.startsWith("--") }
+        if (task == null || task !in TASKS) { err.println("Give what to fetch: ${TASKS.joinToString()}."); err.println(); err.println(USAGE); return STOPPED }
+        val (a, bad) = parse(listOf(FLAG, "-") + rest.drop(1))
+        if (a == null) { err.println(bad ?: USAGE); return STOPPED }
+        val previousHome = System.getProperty(AppDirs.HOME_OVERRIDE_PROPERTY)
+        var app: KoinApplication? = null
+        try {
+            System.setProperty(AppDirs.HOME_OVERRIDE_PROPERTY, a.home.path)
+            val koin = koinApplication { modules(desktopModule(), uiModule, aiModule) }.also { app = it }.koin
+            val speech = koin.getOrNull<io.github.alalkipgen.autoflow.ui.ondevice.SpeechOnDevice>()
+            val lang = a.lang ?: "my"
+            if (speech == null || !speech.offers(lang)) { err.println("FAILED On-device transcribe of $lang is not offered on this computer."); return STOPPED }
+            speech.use(lang, a.model)
+            if (speech.refresh() == ModelSetStatus.Ready) { out.println("READY ${speech.models.joinToString { it.id }}"); return OK }
+            out.println("FETCH ${speech.models.joinToString { it.id }} -> ${a.home.path}")
+            val job = speech.download()
+                ?: return speech.deviceCheck()?.let { err.println("FAILED This computer does not fit these models: ${it.fit}"); STOPPED } ?: STOPPED
+            var shown = -1
+            runBlocking {
+                val watch = launch { speech.status.collect { st -> if (st is ModelSetStatus.Downloading && st.total > 0) {
+                    val pct = (st.done * 100 / st.total).toInt()
+                    if (pct >= shown + 5) { shown = pct; out.println("PROGRESS $pct%") }
+                } } }
+                job.join()
+                watch.cancel()
+            }
+            return when (val st = speech.refresh()) {
+                ModelSetStatus.Ready -> { out.println("READY ${speech.models.joinToString { it.id }}"); OK }
+                is ModelSetStatus.DownloadFailed -> { err.println("FAILED ${st.reason}"); FAILED }
+                else -> { err.println("FAILED The models are not all here ($st)."); FAILED }
+            }
+        } catch (e: Exception) {
+            err.println("FAILED ${e::class.simpleName}: ${e.message}")
+            return FAILED
         } finally {
             app?.let { stopBackgroundWork(it.koin); it.close() }
             if (previousHome == null) System.clearProperty(AppDirs.HOME_OVERRIDE_PROPERTY) else System.setProperty(AppDirs.HOME_OVERRIDE_PROPERTY, previousHome)
