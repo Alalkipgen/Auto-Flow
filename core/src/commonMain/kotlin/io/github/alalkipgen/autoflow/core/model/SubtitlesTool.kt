@@ -61,4 +61,27 @@ data class SubtitlesTool(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val burnLength: String = "",
+    /** Translate with a chat app: the `.srt` sent out, waiting for its answer; null = none. Never written while null. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val chat: ChatExport? = null,
+)
+
+/**
+ * The lines Translate with a chat app sent out: those of [version] that Translate would send ([replaceEdited] = typed
+ * lines too), within [fromMs]–[toMs] when set. The answer is checked against exactly these lines.
+ */
+@Serializable
+@SerialName("ChatExport")
+data class ChatExport(
+    val version: ArtifactId,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val replaceEdited: Boolean = false,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val fromMs: Long? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val toMs: Long? = null,
 )

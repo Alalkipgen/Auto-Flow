@@ -31,6 +31,10 @@ object ChatTranslate {
     /** [lines] as `.srt`, numbered from 1, with their original text. */
     fun srt(lines: List<SubtitleCue>): String = Srt.write(lines.map { SrtCue(it.startMs, it.endMs, it.text) })
 
+    /** The exported file's name in `exports/`: the project, `orig`, the version, then `chat` (`chat-all` with typed lines). */
+    fun fileName(project: String, version: String, replaceEdited: Boolean): String =
+        SubtitleExport.fileName(project, TextChoice.ORIGINAL, version).removeSuffix(".srt") + if (replaceEdited) "-chat-all.srt" else "-chat.srt"
+
     /**
      * The cues of a chat app's answer: a code fence and talk around the cues are dropped, `→` reads as `-->`, a time
      * without hours or with `.` reads as usual, and Myanmar digits in number and time lines count as digits.

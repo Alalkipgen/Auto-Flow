@@ -26,7 +26,8 @@ import io.github.alalkipgen.autoflow.ui.theme.GlassShapes
 
 /**
  * Above the editor's lines: the confirm = a glass dialog ([TranslateDialog]), the job = the glass
- * job card ([TranslateJobCard]; Cancel job is the sticky's), how it ended = a callout (+ Retry when lines are left).
+ * job card ([TranslateJobCard]; Cancel job is the sticky's), how it ended = a callout (+ Retry when lines are left);
+ * then Translate with a chat app ([ChatTranslatePanel]).
  */
 @Composable
 internal fun TranslatePanel(model: SubtitleTranslateModel, dir: String) {
@@ -52,6 +53,8 @@ internal fun TranslatePanel(model: SubtitleTranslateModel, dir: String) {
                 kind = ButtonKind.Primary, icon = AfIcons.Regular.Redo, small = true)
         }
     }
+    // Translate with a chat app: the card while the project waits for the answer, its confirm and how it ended.
+    LocalChatTranslate.current?.let { ChatTranslatePanel(it, dir) }
     // A Dubbing project's Characters card — the story memory every translation chunk reads.
     io.github.alalkipgen.autoflow.ui.memory.LocalStoryMemory.current?.let { memory ->
         val open by memory.open.collectAsState()
@@ -77,7 +80,8 @@ private fun TranslateDialog(model: SubtitleTranslateModel, c: SubtitleTranslateC
             Modifier.testTag("subtitles-translate-facts"), type = AfType.Button, weight = FontWeight.Bold)
         AfText(My.breakSyllables(tr(UiText.SUB_TRANSLATE_ONLY_NEW)), muted = true)
         // ≈ tokens: the lines sent and about as much Burmese back; Manual AI sends nothing.
-        if (!manual && c.lines > 0) io.github.alalkipgen.autoflow.ui.jobs.RunCost(io.github.alalkipgen.autoflow.ai.usage.CostEstimate.textRun(c.chars, c.chars,
+        if (!c.service) AfText(My.breakSyllables(tr(UiText.GEMINI_UNAVAILABLE)), Modifier.testTag("subtitles-translate-no-service"), muted = true)
+        if (!manual && c.lines > 0 && c.service) io.github.alalkipgen.autoflow.ui.jobs.RunCost(io.github.alalkipgen.autoflow.ai.usage.CostEstimate.textRun(c.chars, c.chars,
             c.requests, io.github.alalkipgen.autoflow.ui.jobs.LocalCostRates.current), "subtitles-translate-cost")
         io.github.alalkipgen.autoflow.ui.jobs.LastRunFact(model.jobs.collectAsState().value,
             io.github.alalkipgen.autoflow.core.recap.AiJobKind.SUB_TRANSLATE, "subtitles-translate-last")
@@ -113,10 +117,16 @@ private fun TranslateDialog(model: SubtitleTranslateModel, c: SubtitleTranslateC
         GlassHairline()
         GlassSwitchRow(My.breakSyllables(tr(UiText.SUB_TRANSLATE_REPLACE)), c.replaceEdited, { model.setReplaceEdited(it) },
             Modifier.testTag("subtitles-translate-replace").semantics { stateDescription = if (c.replaceEdited) "on" else "off" })
-        io.github.alalkipgen.autoflow.ui.manual.ManualRunSwitch(c.manual, { model.setManual(it) }, "subtitles-translate-manual")
+        if (c.service) io.github.alalkipgen.autoflow.ui.manual.ManualRunSwitch(c.manual, { model.setManual(it) }, "subtitles-translate-manual")
+        // The third way: the same lines as .srt for a chat app; the answer is imported later.
+        LocalChatTranslate.current?.let { chat ->
+            AfText(My.breakSyllables(tr(UiText.CHAT_WAY_HINT)), muted = true, type = AfType.Caption)
+            GlassButton(My.breakSyllables(tr(UiText.CHAT_WAY)), { chat.export(c.replaceEdited); model.dismiss() }, Modifier.testTag("subtitles-translate-chat"),
+                icon = AfIcons.Regular.Export, small = true, enabled = c.lines > 0)
+        }
         GlassDialogButtons(GlassDialogAction(My.breakSyllables(tr(UiText.BACK)), { model.dismiss() }, icon = AfIcons.Regular.Back, tag = "subtitles-translate-back"),
             GlassDialogAction(My.breakSyllables(tr(UiText.START)), { model.start() }, ButtonKind.Primary, AfIcons.Fill.Play,
-                enabled = c.lines > 0 && !(!manual && io.github.alalkipgen.autoflow.ui.jobs.overBudget(model.cost(c))),
+                enabled = c.lines > 0 && c.service && !(!manual && io.github.alalkipgen.autoflow.ui.jobs.overBudget(model.cost(c))),
                 tag = "subtitles-translate-start"))
     }
 }
