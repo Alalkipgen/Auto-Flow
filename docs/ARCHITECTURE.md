@@ -345,8 +345,11 @@ take, only with voices a VM runs (`VmRun.refused`): Edge, an on-device voice in 
 only where its clip is; a Gemini voice stops at a gate. Render (`VmRender`) runs after speak when
 the video is at hand, or as the stage: the left-out video from `--source` (by size and length, as
 `--render`), else from its link (`render.json` `videoLink`, else `SourceVideo.link`) through Link
-import at the phone video's picture height (`VmLinkVideo`, kept in `--home/videos` by link), then
-the same export as `--render`; without a video, speak returns its takes (`run.log`
+import at the phone video's picture height (`VmLinkVideo`, kept in `--home/videos` by link). A copy
+that is not the same file passes the copy check (`VmCopyCheck`: the same picture size, length within
+±1 s, and `SoundMatch` finds the package's `sound.flac` within one frame of the copy's sound on five
+20 s spans) and renders with its own size, length and lead; the return keeps the phone's record.
+Then the same export as `--render`; without a video, speak returns its takes (`run.log`
 says render skipped) and a render stage stops. The finished video stays in `--out` (`VIDEO <path>`);
 the return leaves it out. The Package for VM dialog asks the same
 before a package that starts at speak (`RenderPackageModel.vmVoice`): a Gemini voice keeps Make off,
