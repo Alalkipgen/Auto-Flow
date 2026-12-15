@@ -25,6 +25,10 @@ import io.github.alalkipgen.autoflow.ui.pack.PackageRenderer
 import io.github.alalkipgen.autoflow.ui.pack.RenderPlan
 import io.github.alalkipgen.autoflow.ui.pack.VmRender
 import io.github.alalkipgen.autoflow.ui.pack.VmVideo
+import io.github.alalkipgen.autoflow.core.model.DubOriginal
+import io.github.alalkipgen.autoflow.core.ondevice.VoiceRemoval
+import io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovalStatus
+import io.github.alalkipgen.autoflow.ui.ondevice.VoiceRemovals
 import io.github.alalkipgen.autoflow.ui.pack.VmCopyCheck
 import io.github.alalkipgen.autoflow.media.audio.SpanPcm
 import io.github.alalkipgen.autoflow.media.probe.MediaProbe
@@ -69,11 +73,12 @@ object VmRunCommand {
                    fetched into --home and kept there)
         Needs ffmpeg on PATH (Linux: sudo apt install ffmpeg).
 
-        Usage: AutoFlow --fetch-models transcribe|speak --home <folder> [--lang <code>] [--model <id>]
+        Usage: AutoFlow --fetch-models transcribe|speak|remove --home <folder> [--lang <code>] [--model <id>]
 
           Fetches the on-device models a run needs into --home (pinned SHA-256; a part fetched is kept).
           transcribe  the speech model of --lang (default: my) and Silero VAD
           speak       the on-device voice --model (default: the best for --lang) and its lexicon
+          remove      voice removal (Remove the original voices) for render
     """.trimIndent()
 
     /** Link import's downloads on a VM, and the videos kept by link for later runs (in `--home`). */
@@ -81,7 +86,7 @@ object VmRunCommand {
     private const val LINK_KEPT = "videos"
 
     /** What `--fetch-models` can fetch. */
-    val TASKS = listOf("transcribe", "speak")
+    val TASKS = listOf("transcribe", "speak", "remove")
 
     data class Args(val input: File, val home: File, val out: File?, val lang: String?, val model: String?, val source: File? = null)
 
@@ -177,6 +182,7 @@ object VmRunCommand {
         try {
             System.setProperty(AppDirs.HOME_OVERRIDE_PROPERTY, a.home.path)
             val koin = koinApplication { modules(desktopModule(), uiModule, aiModule) }.also { app = it }.koin
+            if (task == "remove") return fetchRemoval(koin, a, out, err)
             val lang = a.lang ?: "my"
             val speech: OnDeviceModelSet = if (task == "speak") {
                 val voices = koin.getOrNull<VoicesOnDevice>()
@@ -218,12 +224,41 @@ object VmRunCommand {
         }
     }
 
+    /** `--fetch-models remove`: voice removal's models ([VoiceRemovals]) into the home, so VM render can Remove the original voices. */
+    private fun fetchRemoval(koin: org.koin.core.Koin, a: Args, out: PrintStream, err: PrintStream): Int {
+        val removals = koin.getOrNull<VoiceRemovals>()
+        if (removals == null || removals.refresh() == VoiceRemovalStatus.Unavailable) {
+            err.println("FAILED Voice removal is not offered on this computer."); return STOPPED
+        }
+        val ids = removals.models.joinToString { it.id }
+        if (removals.refresh() !is VoiceRemovalStatus.NeedsDownload && removals.refresh() !is VoiceRemovalStatus.DownloadFailed) {
+            out.println("READY $ids"); return OK
+        }
+        out.println("FETCH $ids -> ${a.home.path}")
+        val job = removals.download() ?: run { err.println("FAILED The download did not start."); return FAILED }
+        var shown = -1
+        runBlocking {
+            val watch = launch { removals.status.collect { st -> if (st is VoiceRemovalStatus.Downloading && st.total > 0) {
+                val pct = (st.done * 100 / st.total).toInt()
+                if (pct >= shown + 5) { shown = pct; out.println("PROGRESS $pct%") }
+            } } }
+            job.join()
+            watch.cancel()
+        }
+        return when (val st = removals.refresh()) {
+            VoiceRemovalStatus.Ready, is VoiceRemovalStatus.LowMemory -> { out.println("READY $ids"); OK }
+            is VoiceRemovalStatus.DownloadFailed -> { err.println("FAILED ${st.reason}"); FAILED }
+            else -> { err.println("FAILED The models are not all here ($st)."); FAILED }
+        }
+    }
+
     /** VM render: the left-out video from `--source` (by size and length, as `--render`), then the same export as `--render`. */
     private fun render(koin: org.koin.core.Koin, a: Args, line: (String) -> Unit) = object : VmRender {
         private val fs = koin.get<FileSystem>()
         private val media = koin.get<MediaTools>()
 
         override suspend fun video(dir: String): VmVideo {
+            removal(dir)?.let { return VmVideo.Missing(it) }
             val plan = RenderPlan.read(fs, dir)
             if (ConfigOnly.missing(plan, dir, fs).isEmpty()) return VmVideo.There
             val source = a.source ?: when (val got = fetched(dir, plan)) {
@@ -263,6 +298,18 @@ object VmRunCommand {
                     line("COPY ${source.name} passed the copy check")
                     VmVideo.There
                 }
+            }
+        }
+
+        /** Remove the original voices renders only with voice removal here (never Lower instead); why not, or null. */
+        private fun removal(dir: String): String? {
+            val p = koin.get<ProjectSession>().projectAt(dir) ?: return null
+            if (p.dubbing?.original?.mode != DubOriginal.REMOVE || p.subtitles?.video?.hasAudio == false) return null
+            return when (val st = koin.getOrNull<VoiceRemovals>()?.refresh()) {
+                VoiceRemovalStatus.Ready -> null
+                is VoiceRemovalStatus.LowMemory -> "Remove the original voices needs ${VoiceRemoval.MEMORY_BYTES / 1_000_000} MB of free memory; this VM has ${st.free / 1_000_000} MB."
+                null, VoiceRemovalStatus.Unavailable -> "Remove the original voices needs voice removal, which this computer does not offer."
+                else -> "Remove the original voices needs voice removal here: run AutoFlow --fetch-models remove --home ${a.home.path} first."
             }
         }
 

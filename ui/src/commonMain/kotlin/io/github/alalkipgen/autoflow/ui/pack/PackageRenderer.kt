@@ -39,7 +39,8 @@ import kotlin.time.Instant
 sealed interface PackageRenderResult {
     /** [output] = the finished file (absolute). */
     data class Done(val output: String) : PackageRenderResult
-    data class Failed(val reason: String) : PackageRenderResult
+    /** [blocked] = refused before anything rendered (a gate, such as a take too long for its line). */
+    data class Failed(val reason: String, val blocked: Boolean = false) : PackageRenderResult
 }
 
 /**
@@ -81,7 +82,7 @@ class PackageRenderer(
         export.render(quality)
         val s = export.state.value
         val run = s.run?.takeIf { it.id != before }
-            ?: return fail(s.notice, s.message ?: s.unavailable ?: s.recap?.blocker ?: "The project cannot be rendered yet.")
+            ?: return fail(s.notice, s.message ?: s.unavailable ?: s.recap?.blocker ?: "The project cannot be rendered yet.", blocked = true)
         val end = export.state.mapNotNull { it.run?.takeIf { r -> r.id == run.id }?.state }
             .onEach { (it as? RenderState.Running)?.let { r -> onProgress(r.fraction) } }
             .first { it.finished }
@@ -93,7 +94,7 @@ class PackageRenderer(
         planFit(plan?.lines, plan?.length) { dub.fit() }?.let(dub::setFit)
         if (plan?.wav == true) dub.setWav(true)
         val doc = doc(dir, plan) ?: return PackageRenderResult.Failed("The project has no subtitles to dub.")
-        val job = dub.start(doc) ?: return fail(dub.state.value.notice, "The dub cannot be made yet.")
+        val job = dub.start(doc) ?: return fail(dub.state.value.notice, "The dub cannot be made yet.", blocked = true)
         coroutineScope {
             val watch = launch { while (true) { (dub.current()?.state as? RenderState.Running)?.let { onProgress(it.fraction) }; delay(PROGRESS_MS) } }
             job.join()
@@ -111,7 +112,7 @@ class PackageRenderer(
         val version = plan?.docVersion?.let(::ArtifactId) ?: session.open?.project?.subtitles?.current
         val choice = plan?.text?.let { enumOrNull<TextChoice>(it) } ?: SubtitleExport.defaultChoice(doc)
         burn.start(doc, version, choice)
-        val run = burn.run() ?: return fail(burn.state.value.notice, "The video cannot be made yet.")
+        val run = burn.run() ?: return fail(burn.state.value.notice, "The video cannot be made yet.", blocked = true)
         val end = burn.runs.mapNotNull { runs -> runs.firstOrNull { it.id == run.id }?.state }
             .onEach { (it as? RenderState.Running)?.let { r -> onProgress(r.fraction) } }
             .first { it.finished }
@@ -134,7 +135,8 @@ class PackageRenderer(
         else -> PackageRenderResult.Failed("The render stopped ($state).")
     }
 
-    private fun fail(notice: UiNotice?, fallback: String) = PackageRenderResult.Failed(notice?.text(UiLanguage.ENGLISH) ?: fallback)
+    private fun fail(notice: UiNotice?, fallback: String, blocked: Boolean = false) =
+        PackageRenderResult.Failed(notice?.text(UiLanguage.ENGLISH) ?: fallback, blocked)
 
     private companion object {
         const val PROGRESS_MS = 500L

@@ -53,7 +53,7 @@ class VmRunCommandTest {
     fun fetchModelsNeedsAKnownTaskAndAHome() {
         val err = ByteArrayOutputStream()
         assertEquals(VmRunCommand.STOPPED, VmRunCommand.fetch(listOf("--fetch-models", "--home", tmp.path), PrintStream(ByteArrayOutputStream()), PrintStream(err)))
-        assertTrue("Give what to fetch: transcribe, speak." in err.toString(), err.toString())
+        assertTrue("Give what to fetch: transcribe, speak, remove." in err.toString(), err.toString())
         assertEquals(VmRunCommand.STOPPED, VmRunCommand.fetch(listOf("--fetch-models", "voices", "--home", tmp.path), PrintStream(ByteArrayOutputStream()), PrintStream(ByteArrayOutputStream())))
         val noHome = ByteArrayOutputStream()
         assertEquals(VmRunCommand.STOPPED, VmRunCommand.fetch(listOf("--fetch-models", "transcribe"), PrintStream(ByteArrayOutputStream()), PrintStream(noHome)))
