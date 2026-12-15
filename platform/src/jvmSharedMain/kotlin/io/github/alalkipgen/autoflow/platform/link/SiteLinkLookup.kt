@@ -68,7 +68,7 @@ class SiteLinkLookup(
             is SiteExtractionResult.Failure -> LinkLook.Failed(failure(r.reason), r.reason.name.lowercase())
             is SiteExtractionResult.Success -> {
                 val offers = r.candidates.mapNotNull { offer(it, soundInside = target.site == LinkSite.TIKTOK) }
-                val chosen = LinkFormats.choose(offers.map { it.first }) ?: return LinkLook.Failed(LinkFailure.NO_FILE)
+                val chosen = LinkFormats.choose(offers.map { it.first }, target.height) ?: return LinkLook.Failed(LinkFailure.NO_FILE)
                 val c = offers.first { it.first === chosen.offer }.second
                 val sized = sized(chosen)
                 LinkLook.Found(LinkFound(target.site, title(c), c.durationMillis?.takeIf { it > 0 }, sized))

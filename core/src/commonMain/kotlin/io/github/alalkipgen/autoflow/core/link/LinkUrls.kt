@@ -9,7 +9,8 @@ enum class LinkSite(val key: String?) {
 }
 
 /** A link Link import takes: its site and the `https` link itself. */
-data class LinkTarget(val site: LinkSite, val url: String)
+/** [height]: the picture height wanted (VM render: the phone video's), else the best the site offers. */
+data class LinkTarget(val site: LinkSite, val url: String, val height: Int? = null)
 
 /**
  * Which pasted or shared links Link import takes (docs/specs/link-import.md, Links it takes): one video on YouTube,

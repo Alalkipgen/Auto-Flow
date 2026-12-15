@@ -25,6 +25,13 @@ import io.github.alalkipgen.autoflow.ui.pack.PackageRenderer
 import io.github.alalkipgen.autoflow.ui.pack.RenderPlan
 import io.github.alalkipgen.autoflow.ui.pack.VmRender
 import io.github.alalkipgen.autoflow.ui.pack.VmVideo
+import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
+import io.github.alalkipgen.autoflow.ui.pack.VmLinkVideo
+import io.github.alalkipgen.autoflow.ui.link.LinkImport
+import io.github.alalkipgen.autoflow.ai.config.ModelConfig
+import io.github.alalkipgen.autoflow.core.link.LinkLookup
+import io.github.alalkipgen.autoflow.core.link.LinkFiles
+import io.github.alalkipgen.autoflow.core.io.joinPath
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.koin.core.KoinApplication
@@ -55,7 +62,8 @@ object VmRunCommand {
           --out    where the project and the return go (default: the folder of the package)
           --lang   the spoken language (default: the one picked on the phone)
           --model  the on-device speech model (default: the one picked on the phone)
-          --source the video for render, checked by size and length (else its link)
+          --source the video for render, checked by size and length (else the video's link is
+                   fetched into --home and kept there)
         Needs ffmpeg on PATH (Linux: sudo apt install ffmpeg).
 
         Usage: AutoFlow --fetch-models transcribe|speak --home <folder> [--lang <code>] [--model <id>]
@@ -64,6 +72,10 @@ object VmRunCommand {
           transcribe  the speech model of --lang (default: my) and Silero VAD
           speak       the on-device voice --model (default: the best for --lang) and its lexicon
     """.trimIndent()
+
+    /** Link import's downloads on a VM, and the videos kept by link for later runs (in `--home`). */
+    private const val LINK_WORK = "cache/vmlink"
+    private const val LINK_KEPT = "videos"
 
     /** What `--fetch-models` can fetch. */
     val TASKS = listOf("transcribe", "speak")
@@ -209,9 +221,28 @@ object VmRunCommand {
         private val media = koin.get<MediaTools>()
 
         override suspend fun video(dir: String): VmVideo {
-            if (ConfigOnly.missing(RenderPlan.read(fs, dir), dir, fs).isEmpty()) return VmVideo.There
-            val source = a.source ?: return VmVideo.Missing("Render needs the video: give it with --source <file>.")
+            val plan = RenderPlan.read(fs, dir)
+            if (ConfigOnly.missing(plan, dir, fs).isEmpty()) return VmVideo.There
+            val source = a.source ?: when (val got = fetched(dir, plan)) {
+                null -> return VmVideo.Missing("Render needs the video: give it with --source <file>.")
+                is VmLinkVideo.Got.Failed -> return VmVideo.Missing(got.reason)
+                is VmLinkVideo.Got.Ok -> File(got.path)
+            }
             return HeadlessRender.sources(File(dir), source, fs, media)?.let { VmVideo.Refused(it.first) } ?: VmVideo.There
+        }
+
+        /** The video by its link (the package's pasted one, else Link import's), kept in `--home`; null = no link. */
+        private suspend fun fetched(dir: String, plan: RenderPlan?): VmLinkVideo.Got? {
+            val video = koin.get<ProjectSession>().projectAt(dir)?.subtitles?.video
+            val link = plan?.videoLink ?: video?.link ?: return null
+            val import = LinkImport(koin.getOrNull<LinkLookup>() ?: return null, koin.getOrNull<LinkFiles>() ?: return null, fs, media,
+                joinPath(koin.get<AppDirs>().root, LINK_WORK), koin.get<ModelConfig>()::linkSite)
+            line("FETCH $link")
+            var shown = -1
+            return VmLinkVideo(import, fs, joinPath(koin.get<AppDirs>().root, LINK_KEPT)).fetch(link, video?.let { minOf(it.width, it.height) }?.takeIf { it > 0 }) { done, total ->
+                val pct = if (total > 0) (done * 100 / total).toInt().coerceIn(0, 100) else -1
+                if (pct >= shown + 5) { shown = pct; line("FETCH $pct%") }
+            }
         }
 
         override suspend fun render(dir: String): PackageRenderResult {

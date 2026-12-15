@@ -44,6 +44,13 @@ class LinkFormatsTest {
     }
 
     @Test
+    fun aWantedHeightComesFirstWhenOffered() {
+        val offers = listOf(pair(1080, "avc1.640028", "mp4a.40.2"), pair(720, "avc1.4d401f", "mp4a.40.2"))
+        assertEquals(720, LinkFormats.choose(offers, height = 720)!!.offer.height, "the phone video's height")
+        assertEquals(1080, LinkFormats.choose(offers, height = 480)!!.offer.height, "not offered: the usual choice")
+    }
+
+    @Test
     fun nothingUsableIsNull() {
         assertNull(LinkFormats.choose(emptyList()))
         assertNull(LinkFormats.choose(listOf(pair(1080, "av01.0.08M.08", "mp4a.40.2"), whole(2160), whole(720, "hev1.1.6.L93.B0"))))
