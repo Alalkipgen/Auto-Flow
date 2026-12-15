@@ -43,7 +43,8 @@ object RenderPackage {
         val used = used(others.map { it.second }, byId)
         val kept = others + artifacts.filter { (rel, _) -> rel.substringAfter('/').substringBefore('.') in used }
         val entries = kept.map { (rel, f) -> ProjectZip.Entry(f, "$name/$rel", f.length()) } +
-            extras.map { ProjectZip.Entry(null, "$name/${it.path}", it.bytes.size.toLong(), it.bytes) }
+            extras.map { e -> e.file?.let { File(it) }?.let { ProjectZip.Entry(it, "$name/${e.path}", it.length()) }
+                ?: ProjectZip.Entry(null, "$name/${e.path}", e.bytes.size.toLong(), e.bytes) }
         val sorted = entries.sortedBy { it.path }
         return ProjectZip.Plan(sorted, listOf(ProjectZip.ProjectPlan(name, sorted.size, sorted.sumOf { it.size })), KIND)
     }
@@ -109,7 +110,7 @@ object RenderPackage {
     private const val META = ".meta.json"
     private const val MAX_SCAN = 64L shl 20
     private val SKIPPED_DIRS = setOf("exports", "inbox", "packages")
-    private val SKIPPED_FILES = setOf("project.json.bak", "project.v1.bak.json")
+    private val SKIPPED_FILES = setOf("project.json.bak", "project.v1.bak.json", PackageFile.SOUND)
     private val TEXT = setOf("json", "txt", "lrc", "srt", "vtt", "ass")
     private val ID = Regex("""\b(?:an|sb|sp|pr|im|vd|au|tx|rg|rs|st)_[0-9a-f]{12}\b""")
 }
@@ -142,7 +143,10 @@ class JvmRenderPackages(private val now: () -> Instant = Instant::now) : RenderP
 
     override suspend fun unpack(zipPath: String, destDir: String): PlatformResult<List<RestoredProject>> = withContext(Dispatchers.IO) {
         try {
-            PlatformResult.Ok(FileInputStream(zipPath).buffered().use { ProjectZip.restore(it, File(destDir)) })
+            val restored = FileInputStream(zipPath).buffered().use { ProjectZip.restore(it, File(destDir)) }
+            // Sound in package is for a VM run, never part of the project.
+            restored.forEach { File(File(destDir, it.folder), PackageFile.SOUND).delete() }
+            PlatformResult.Ok(restored)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

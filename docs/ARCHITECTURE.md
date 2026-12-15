@@ -320,7 +320,9 @@ button. A headless render of a project saved after its `render.json` uses the pr
 **Package for VM** (every Dubbing step, in the step bar) makes a Config only package whose
 `render.json` `run` names where a VM run starts (`VmStage.next` in `:core`): `TRANSCRIBE` while there
 are no lines, `SPEAK` once the script is approved and a line has no current take, `RENDER` when every
-line has one, none while lines wait for translation or approval. A `.ts` rewrapped at import keeps
+line has one, none while lines wait for translation or approval. When the VM transcribes, the package
+carries the video's sound as `sound.flac` (Sound in package, `render.json` `sound`); a project never
+keeps or packs its own. A `.ts` rewrapped at import keeps
 its size as `originalSizeBytes`, so the owner's own `.ts` is accepted too and rewrapped on the way in.
 
 Exit codes: 0 done (the file is printed as `OUTPUT <path>`), 1 the render failed (`FAILED …`), 2 bad

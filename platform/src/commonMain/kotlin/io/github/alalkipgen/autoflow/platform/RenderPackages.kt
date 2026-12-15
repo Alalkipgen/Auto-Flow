@@ -1,7 +1,15 @@
 package io.github.alalkipgen.autoflow.platform
 
-/** A file made only for a render package, at [path] inside the project folder (`render.json`, `fonts/<file>`). */
-class PackageFile(val path: String, val bytes: ByteArray)
+/**
+ * A file made only for a render package, at [path] inside the project folder (`render.json`, `fonts/<file>`): its
+ * [bytes], or the file at [file] when set (a large one, read while the zip is written).
+ */
+class PackageFile(val path: String, val bytes: ByteArray, val file: String? = null) {
+    companion object {
+        /** Sound in package: the left-out video's sound. Only a package has it: a project's own is never packed or kept. */
+        const val SOUND = "sound.flac"
+    }
+}
 
 /** A written render package: the zip at [zip], its size, and how many of the project's files it holds. */
 data class PackedProject(val zip: String, val zipBytes: Long, val files: Int, val bytes: Long)

@@ -1,6 +1,8 @@
 package io.github.alalkipgen.autoflow.ui.media
 
+import io.github.alalkipgen.autoflow.media.audio.SourceSound
 import io.github.alalkipgen.autoflow.media.probe.MediaProbe
+import io.github.alalkipgen.autoflow.media.tool.ToolExec
 import io.github.alalkipgen.autoflow.media.tool.ToolRunner
 import io.github.alalkipgen.autoflow.platform.ToolLocator
 import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
@@ -33,7 +35,17 @@ class MediaTools(private val settings: SettingsStore, private val tools: ToolLoc
         return (r as? MediaProbe.Result.Ok)?.info?.takeIf { it.hasVideo && it.durationMs > 0 }?.durationMs
     }
 
+    /** Sound in package: [video]'s sound as 16 kHz mono FLAC at [out] ([SourceSound.packageArgs]); false when it cannot. */
+    suspend fun packageSound(video: String, out: String, leadMs: Long): Boolean {
+        val run = runner ?: return false
+        val ff = ffmpeg() ?: return false
+        val r = run.run(listOf(ff) + SourceSound.packageArgs(video, out, leadMs), parentOf(out), SOUND_TIMEOUT_MS, keepOutput = false) {}
+        return r is ToolExec.Done && !r.timedOut && r.exitCode == 0
+    }
+
     companion object {
+        private const val SOUND_TIMEOUT_MS = 30 * 60_000L
+
         /**
          * `…/ffmpeg.exe` → `…/ffprobe.exe`, `…/libffmpeg.so` → `…/libffprobe.so`; `/` or `\` separators. A name
          * without `ffmpeg` (a renamed binary) → `ffprobe` (`.exe` kept) in the same folder, never the ffmpeg itself.

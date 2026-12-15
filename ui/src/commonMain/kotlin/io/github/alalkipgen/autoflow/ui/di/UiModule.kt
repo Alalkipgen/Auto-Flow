@@ -310,7 +310,8 @@ val uiModule = module {
     single { io.github.alalkipgen.autoflow.ui.pack.RenderPackageModel(get(), get(), getOrNull(), getOrNull(),
         lexicon = { get<io.github.alalkipgen.autoflow.core.library.LibraryStore>().lexicon.value }, share = getOrNull(), scope = get<UiScopes>().main(),
         app = getOrNull<io.github.alalkipgen.autoflow.ui.settings.AppInfo>()?.version.orEmpty(),
-        length = { getOrNull<MediaTools>()?.videoDurationMs(it) }) }
+        length = { getOrNull<MediaTools>()?.videoDurationMs(it) },
+        packageSound = getOrNull<MediaTools>()?.let { m -> { video, out, lead -> m.packageSound(video, out, lead) } }) }
     single { io.github.alalkipgen.autoflow.ui.export.MvCaptionsModel(get(), getOrNull(), get<UiScopes>().main(), config = get()) }
     single { ExportModel(get(), get(), get(), queue = getOrNull(), share = getOrNull(), battery = getOrNull(), scope = get<UiScopes>().main(), clipboard = getOrNull(), builtInFonts = getOrNull(), frames = getOrNull(), config = get(),
         library = getOrNull(), picker = getOrNull(), uiLanguage = { UiLanguage.fromCode(get<SettingsStore>().state.value.uiLanguage) },

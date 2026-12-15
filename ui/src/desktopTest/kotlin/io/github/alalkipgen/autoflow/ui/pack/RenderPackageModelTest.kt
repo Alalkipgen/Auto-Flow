@@ -89,8 +89,9 @@ class RenderPackageModelTest {
         settings.update { it.copy(fontPaths = listOf("$root/fonts/noto.ttf")) }
     }
 
-    private fun model() = RenderPackageModel(session, fs, JvmRenderPackages(), RecapFrames(session, settings, fs),
-        lexicon = { Lexicon(listOf(LexiconEntry("AI", "အေအိုင်"))) }, share = null, scope = scope, app = "0.4.2 (test)")
+    private fun model(packageSound: (suspend (String, String, Long) -> Boolean)? = null) = RenderPackageModel(session, fs, JvmRenderPackages(),
+        RecapFrames(session, settings, fs), lexicon = { Lexicon(listOf(LexiconEntry("AI", "အေအိုင်"))) }, share = null, scope = scope,
+        app = "0.4.2 (test)", packageSound = packageSound)
 
     @Test
     fun packWritesTheChoicesTheFontAndTheFixesIntoExports() = runBlocking {
@@ -247,7 +248,8 @@ class RenderPackageModelTest {
         fs.writeDurably("$dir/source/movie.mp4", ByteArray(100) { 1 })
         val saved = (store.save(dir, p.copy(subtitles = SubtitlesTool(video = SourceVideo("source/movie.mp4", 100, 2_000, 320, 240, 25.0)))) as CoreResult.Ok).value
         current.set(OpenProject(dir, saved))
-        val model = model()
+        val written = mutableListOf<Pair<String, String>>()
+        val model = model { video, out, _ -> written += video to out; File(out).writeBytes(ByteArray(10) { 7 }); true }
         val stage = model.vmStage(600_000, null)
         assertEquals(io.github.alalkipgen.autoflow.core.dubbing.VmStage.TRANSCRIBE, stage, "Video step: no lines yet")
         model.packForVm(RenderPlan(mode = Mode.DUBBING), stage)
@@ -258,7 +260,15 @@ class RenderPackageModelTest {
             val plan = CoreJson.decodeFromString(RenderPlan.serializer(), z.getInputStream(z.getEntry("Film.autoflow/render.json")).readBytes().decodeToString())
             assertEquals("TRANSCRIBE", plan.run)
             assertEquals(listOf("source/movie.mp4"), plan.leftOut.map { it.path })
+            assertEquals(PackageSound("sound.flac", "100-2000", 2_000), plan.sound, "Sound in package: the VM transcribes")
+            assertEquals(10, z.getInputStream(z.getEntry("Film.autoflow/sound.flac")).readBytes().size)
         }
+        assertEquals(listOf("$dir/source/movie.mp4"), written.map { it.first })
+        assertFalse(File(written.single().second).exists(), "the sound is never kept in the project")
+        val failed = model { _, _, _ -> false }
+        failed.packForVm(RenderPlan(mode = Mode.DUBBING), stage)
+        val f = withTimeout(60_000) { failed.state.first { it.dir == dir && !it.busy && it.notice != null } }
+        assertEquals(UiText.PACKAGE_VM_NO_SOUND, f.notice?.key, "no sound, no package")
         assertFalse("\"run\"" in CoreJson.encodeToString(RenderPlan.serializer(), RenderPlan(mode = Mode.DUBBING)), "written only when set")
     }
 
