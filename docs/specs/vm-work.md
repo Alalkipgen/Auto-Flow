@@ -216,7 +216,10 @@ Where it sits
   export and instructions → "Waiting for the translated file" → Import (file or paste) or Cancel.
   It is offered even without a text service (Start stays off). The export goes to `exports/` as
   `<project>-orig-<version>-chat.srt`; the wait is `subtitles.chat` (version, "Also replace my
-  edits", time range), cleared by Fill or Cancel. Back on the Fill confirm keeps the wait.
+  edits", time range, the card's style and names), cleared by Fill or Cancel. Back on the Fill
+  confirm keeps the wait. A long film goes out 100 lines at a time (`ChatTranslate.PART_LINES`); after
+  Fill, "Export the lines left" sends the bad lines and the next part the same way. "Copy
+  instructions and lines" puts the `.srt` text after the rules for chat apps that take no files.
 - VM: the VM writes the original `.srt` beside the return package; import, review and approval happen
   on the phone. The VM never imports a translation and goes straight to voices.
 

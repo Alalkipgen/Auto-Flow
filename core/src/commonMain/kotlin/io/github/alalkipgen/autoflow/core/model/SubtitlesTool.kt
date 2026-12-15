@@ -69,7 +69,8 @@ data class SubtitlesTool(
 
 /**
  * The lines Translate with a chat app sent out: those of [version] that Translate would send ([replaceEdited] = typed
- * lines too), within [fromMs]–[toMs] when set. The answer is checked against exactly these lines.
+ * lines too), within [fromMs]–[toMs] when set (a long film goes out in parts). The answer is checked against exactly
+ * these lines.
  */
 @Serializable
 @SerialName("ChatExport")
@@ -84,4 +85,11 @@ data class ChatExport(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val toMs: Long? = null,
+    /** The Translate card's style ("" = spoken) and names, for Copy instructions. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val style: String = "",
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val names: List<io.github.alalkipgen.autoflow.core.subtitles.TranslateName> = emptyList(),
 )

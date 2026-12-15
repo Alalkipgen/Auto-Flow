@@ -2792,6 +2792,12 @@ enum class UiText(val en: String, val my: String?) {
     CHAT_OTHER_SCRIPT("line {cue} has letters of another script.", "စာကြောင်း {cue} မှာ တခြား ဘာသာ စာလုံးတွေ ပါနေတယ်။"),
     CHAT_ZAWGYI("line {cue} is Zawgyi; it must be Unicode.", "စာကြောင်း {cue} က ဇော်ဂျီ ဖြစ်နေတယ်; ယူနီကုဒ် ဖြစ်ရမယ်။"),
     CHAT_NOT_BURMESE("line {cue} is not Burmese.", "စာကြောင်း {cue} က မြန်မာစာ မဟုတ်ပါ။"),
+    CHAT_PART("This part has {n} lines; {more} more go out after Fill.", "ဒီအပိုင်းမှာ စာ {n} ကြောင်း ပါတယ်; ဖြည့်ပြီးရင် နောက်ထပ် {more} ကြောင်း ထုတ်မယ်။"),
+    CHAT_INSTRUCTIONS("instructions", "ညွှန်ကြားချက်"),
+    CHAT_COPY_BRIEF("Copy instructions", "ညွှန်ကြားချက် ကူးမယ်"),
+    CHAT_COPY_ALL("Copy instructions and lines", "ညွှန်ကြားချက်နဲ့ စာကြောင်းတွေ ကူးမယ်"),
+    CHAT_COPIED("Copied. Paste it into the chat app.", "ကူးပြီးပြီ။ chat app ထဲ ကူးထည့်ပါ။"),
+    CHAT_EXPORT_LEFT("Export the lines left ({n})", "ကျန်တဲ့ စာကြောင်းတွေ ထုတ်မယ် ({n})"),
     ;
     fun text(language: UiLanguage, vararg args: Pair<String, Any?>): String = resolveText(en, my, language, args.toMap())
 }

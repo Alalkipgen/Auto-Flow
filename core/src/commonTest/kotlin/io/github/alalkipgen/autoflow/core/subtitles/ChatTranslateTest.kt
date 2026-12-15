@@ -4,6 +4,7 @@ import io.github.alalkipgen.autoflow.core.subtitles.ChatTranslate.Problem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class ChatTranslateTest {
     private val doc = SubtitleDoc(source = "tx:x", nextId = 5, cues = listOf(
@@ -60,5 +61,32 @@ class ChatTranslateTest {
             "2\n00:00:02,500 --> 00:00:03,000\n\u1031\u1000 \u1031\u1001")))
         assertEquals(listOf(Problem.OTHER_SCRIPT, Problem.ZAWGYI), mixed.bad.map { it.problem })
         assertEquals(listOf(1, 2), mixed.bad.map { it.cue })
+    }
+
+    @Test
+    fun theInstructionsCarryTheRulePack() {
+        val plain = ChatTranslate.instructions(doc, sent, ChatTranslate.Brief(names = listOf(TranslateName("Tom", "တွမ်"))))
+        assertTrue("Translate these 2 subtitle lines (.srt) into natural Burmese, to be read on screen." in plain, plain)
+        assertTrue("- Only the same .srt: the same 2 cues" in plain && "- Tom = တွမ်" in plain && "Everyday spoken Burmese" in plain, plain)
+        assertTrue("Characters" !in plain && "Who speaks" !in plain && "about as short as the original" in plain, plain)
+        val cast = TranslateCast(listOf(CastFact("s1", "မောင်မောင်", io.github.alalkipgen.autoflow.core.model.CastGender.MALE, confirmed = true),
+            CastFact("s2")), mapOf("c2" to CastLine("s1", "s2")),
+            male = io.github.alalkipgen.autoflow.core.config.PronounWords(iPolite = listOf("ကျွန်တော်"), youPolite = listOf("ခင်ဗျား")))
+        val dub = ChatTranslate.instructions(doc, sent, ChatTranslate.Brief("formal", memory = io.github.alalkipgen.autoflow.core.prompt.StoryFacts(
+            confirmed = listOf("မောင်မောင် is Tom"), suggested = listOf("Tom may be a doctor")), cast = cast, syllablesPerSecond = 4.0))
+        assertTrue("spoken over the picture as a dub" in dub && "Formal Burmese" in dub, dub)
+        assertTrue("- မောင်မောင် is Tom" in dub && "- Tom may be a doctor" in dub, dub)
+        assertTrue("s1 = မောင်မောင် (male, unknown); s2 (unknown, unknown, a guess)" in dub && "Lines (cue: speaker to listener): 2: s1 to s2" in dub, dub)
+        assertTrue("A male speaker says I = ကျွန်တော် (polite) or - (close), you = ခင်ဗျား (polite)" in dub, dub)
+        // The room runs to the next line's start: 1.0 → 2.5 s = 6 syllables; 2.5 → 4.0 s = 6, not 0.5 s = 2.
+        assertTrue("(cue: syllables): 1: 6, 2: 6" in dub, dub)
+    }
+
+    @Test
+    fun aLongFilmGoesOutInParts() {
+        val many = (0 until 250).map { SubtitleCue("c$it", it * 2_000L, it * 2_000L + 1_000, "Line $it") }
+        assertEquals(200_000L, ChatTranslate.partEnd(many))
+        assertEquals(100, ChatTranslate.lines(SubtitleDoc(source = "tx:x", nextId = 250, cues = many), false, toMs = ChatTranslate.partEnd(many)).size)
+        assertEquals(null, ChatTranslate.partEnd(many.take(100)))
     }
 }

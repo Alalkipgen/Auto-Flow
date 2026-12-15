@@ -163,7 +163,8 @@ sealed interface AiResult<T> // Ok(value, usage) · RateLimited(retryAfterMs) ·
   `ChatTranslateModel` (`:ui`) writes the file to `exports/`, keeps what went out in
   `subtitles.chat` (so it travels in packages) and checks the answer against exactly those lines;
   Fill saves one new version through `SubtitleVersions.save` (the Dub script approval as after an
-  edit) and clears the wait.
+  edit) and clears the wait. `ChatTranslate.instructions` turns the text service's rule pack (style,
+  names, story memory, who speaks to whom, a dub line's room to the next start) into plain words.
 - **Validate and repair.** Every ID-keyed answer is checked (each asked ID once, nothing unknown) and
   repaired once; a part that still fails fails alone.
 - **Model config.** `config/models.json` holds model names, candidates, limits, costs, voices, the

@@ -176,8 +176,8 @@ Heavy stages on a Linux VM from Config only packages ([specs/vm-work.md](specs/v
    `.srt`, reads a chat app's answer, refuses a changed file with the cue named and checks each line;
    the Translate step's "Chat app (.srt)" way (also without a text service) shares the file, keeps
    the export in project state (`subtitles.chat`), imports a file or a paste and fills the good lines
-   after a confirm. Open: Copy instructions, Export the lines left, long films in parts, the owner's
-   clip in the Gemini, ChatGPT and Claude apps.
+   after a confirm; Copy instructions (with or without the lines), Export the lines left, long films
+   in parts of 100 lines. Open: the owner's clip in the Gemini, ChatGPT and Claude apps.
 
 Decided later: On-device translate gate, then One-trip dub.
 
