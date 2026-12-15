@@ -67,7 +67,9 @@ data class PackageVideos(val zip: String, val dest: String, val wanted: List<Lef
  * package as a copy; [changed] = the project here was saved after the package was made (or the package does not say).
  */
 data class PackageOver(val zip: String, val dest: String, val target: String, val name: String, val changed: Boolean,
-    val wanted: List<LeftOutVideo>, val problem: UiNotice? = null)
+    val wanted: List<LeftOutVideo>, val problem: UiNotice? = null,
+    /** The app version that made the package (a VM's return) when it is not this one; the dialog says so. */
+    val otherApp: String? = null)
 
 /**
  * Dashboard logic (DESIGN.md): project list, New Music Video, Open folder. With a [projectsHome] (Android)
@@ -95,6 +97,8 @@ class DashboardModel(
     private val videoLength: suspend (String) -> Long? = { null },
     /** Rewraps an owner's original `.ts` chosen for a Config only package, as import did. */
     private val rewrap: MovieRewrap? = null,
+    /** This app's version: a package made by another version says so before Replace. */
+    private val app: String = "",
 ) {
     private val _state = MutableStateFlow(snapshot(index.problem))
     val state: StateFlow<DashboardUiState> = _state.asStateFlow()
@@ -222,9 +226,13 @@ class DashboardModel(
         val dest = lastParent ?: pickParent() ?: return false
         val plan = (p.read(zip, RenderPlan.FILE) as? PlatformResult.Ok)?.value?.let { RenderPlan.decode(it) }
         val wanted = plan?.leftOut.orEmpty()
+        // A newer app's project format cannot be read here: refused before anything is unpacked.
+        if (newerFormat(p, zip)) return fail(UiNotice(UiText.PACKAGE_NEWER, "app" to (plan?.app?.ifEmpty { null } ?: "?")))
         // A render package holds one project; when that project is here, ask before anything is unpacked.
         here(p, zip, plan)?.let { (dir, project) ->
-            _packageOver.value = PackageOver(zip, dest, dir, dir.trimEnd('/').substringAfterLast('/'), ConfigOnly.changed(project, plan), wanted)
+            val other = plan?.app?.takeIf { app.isNotEmpty() && it.isNotEmpty() && it != app }
+            _packageOver.value = PackageOver(zip, dest, dir, dir.trimEnd('/').substringAfterLast('/'), ConfigOnly.changed(project, plan), wanted,
+                otherApp = other)
             return false
         }
         if (wanted.isNotEmpty()) {
@@ -264,6 +272,13 @@ class DashboardModel(
 
     fun cancelPackageVideos() {
         if (_packageVideos.value?.busy != true) _packageVideos.value = null
+    }
+
+    /** The package's `project.json` is in a format newer than this app reads ([Project.SCHEMA_VERSION]). */
+    private suspend fun newerFormat(p: RenderPackages, zip: String): Boolean {
+        val bytes = (p.read(zip, ProjectStore.PROJECT_FILE) as? PlatformResult.Ok)?.value ?: return false
+        val version = runCatching { CoreJson.parseToJsonElement(bytes.decodeToString()).jsonObject["schemaVersion"]?.jsonPrimitive?.content?.toInt() }.getOrNull()
+        return version != null && version > Project.SCHEMA_VERSION
     }
 
     /** The listed project folder holding the package's project (same id), with that project; null when none is here. */

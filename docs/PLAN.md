@@ -163,8 +163,8 @@ Heavy stages on a Linux VM from Config only packages ([specs/vm-work.md](specs/v
 5. VM run: in progress. Done: `AutoFlow --run` transcribes on device from the package's sound and
    writes `<name>-back.zip`, `<name>.srt` and `run.log`; it speaks with Edge or on-device voices (a
    Gemini voice stops at a gate); `AutoFlow --fetch-models transcribe|speak` fetches the models into
-   the home; the package dialog gives the VM only voices it runs. Open: render on the VM, the version
-   check on the phone.
+   the home; the package dialog gives the VM only voices it runs; the phone says when another version
+   made a return and refuses a newer project format. Open: render on the VM (VM render).
 6. VM render: open.
 7. Translate with a chat app: open.
 

@@ -193,6 +193,8 @@ class RenderPackageModel(
                 )
                 val r = p.pack(open.dir, folder, extras, zip, { pr -> _state.update { if (it.dir == open.dir) it.copy(progress = pr.fraction) else it } },
                     leave = left.leave)
+                // The sound is gone before the card says done, so it is never seen in the project.
+                runCatching { if (fs.exists(soundFile)) fs.deleteFile(soundFile) }
                 _state.value = when (r) {
                     is PlatformResult.Ok -> {
                         // A phone keeps a copy where uninstalling does not delete it; the desktop file stays in exports.
