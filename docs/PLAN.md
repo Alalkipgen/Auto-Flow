@@ -157,9 +157,9 @@ Heavy stages on a Linux VM from Config only packages ([specs/vm-work.md](specs/v
    and Dubbing; Movie Recap keeps its copy's size only).
 4. Sound in package: in progress. Done: `PauseFinder` reads with the video's lead, and
    `SourceSound.packageArgs` writes the 16 kHz mono FLAC (same click and pauses as the video, tested on
-   late and early sound). Package for VM carries it as `sound.flac` when the VM transcribes (`sound` in
+   late and early sound). Package for VM carries it as `sound.flac` (`sound` in
    `render.json`: file, `videoKey`, length); opening a package and return packages leave it out. Open:
-   TS and VFR fixtures, the size for the owner's 10-min clip, carrying it for render from a link.
+   TS and VFR fixtures, the size for the owner's 10-min clip.
 5. VM run: in progress. Done: `AutoFlow --run` transcribes on device from the package's sound and
    writes `<name>-back.zip`, `<name>.srt` and `run.log`; it speaks with Edge or on-device voices (a
    Gemini voice stops at a gate); `AutoFlow --fetch-models transcribe|speak` fetches the models into

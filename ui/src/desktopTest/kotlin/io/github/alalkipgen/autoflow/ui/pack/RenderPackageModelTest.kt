@@ -313,10 +313,20 @@ class RenderPackageModelTest {
         }
         assertEquals(listOf("$dir/source/movie.mp4"), written.map { it.first })
         assertFalse(File(written.single().second).exists(), "the sound is never kept in the project")
+        model.packForVm(RenderPlan(mode = Mode.DUBBING), io.github.alalkipgen.autoflow.core.dubbing.VmStage.SPEAK)
+        val speak = withTimeout(60_000) { model.state.first { it.dir == dir && !it.busy } }
+        ZipFile(assertNotNull(speak.zip)).use { z ->
+            assertEquals("100-2000", RenderPlan.decode(z.getInputStream(z.getEntry("Film.autoflow/render.json")).readBytes())?.sound?.videoKey, "the copy check's sound")
+        }
         val failed = model { _, _, _ -> false }
         failed.packForVm(RenderPlan(mode = Mode.DUBBING), stage)
         val f = withTimeout(60_000) { failed.state.first { it.dir == dir && !it.busy && it.notice != null } }
         assertEquals(UiText.PACKAGE_VM_NO_SOUND, f.notice?.key, "no sound, no package")
+        failed.packForVm(RenderPlan(mode = Mode.DUBBING), io.github.alalkipgen.autoflow.core.dubbing.VmStage.RENDER)
+        val noSound = withTimeout(60_000) { failed.state.first { it.dir == dir && !it.busy } }
+        ZipFile(assertNotNull(noSound.zip)).use { z ->
+            assertNull(RenderPlan.decode(z.getInputStream(z.getEntry("Film.autoflow/render.json")).readBytes())?.sound, "render goes without it")
+        }
         assertFalse("\"run\"" in CoreJson.encodeToString(RenderPlan.serializer(), RenderPlan(mode = Mode.DUBBING)), "written only when set")
     }
 

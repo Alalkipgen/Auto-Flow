@@ -77,7 +77,7 @@ data class RenderPlan(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val run: String? = null,
-    /** Sound in package: the left-out video's sound ([PackageFile.SOUND]) when the VM transcribes. */
+    /** Sound in package: the left-out video's sound ([PackageFile.SOUND]) when a VM runs (transcribe, the copy check). */
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val sound: PackageSound? = null,
@@ -177,16 +177,18 @@ class RenderPackageModel(
         val run = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 val left = if (configOnly) ConfigOnly.plan(open.project, open.dir, fs, length) else ConfigOnly.Plan(emptySet(), emptyList())
-                // Sound in package: the VM transcribes from the video's sound, written next to the project and packed.
-                val sound = if (configOnly && plan.run == VmStage.TRANSCRIBE.name) {
+                // Sound in package: the VM transcribes from the video's sound, and checks another copy of the video
+                // against it before render; written next to the project and packed. Transcribe cannot go without it.
+                val sound = if (configOnly && plan.run != null) {
                     val video = open.project.subtitles?.video
                     val write = packageSound
-                    if (video == null || write == null) { _state.value = RenderPackageUi(open.dir, notice = UiNotice(UiText.PACKAGE_VM_NO_SOUND)); return@launch }
-                    runCatching { fs.createDirectories(soundFile.substringBeforeLast('/')) }
-                    if (!write(joinPath(open.dir, video.file), soundFile, video.audioLeadMs)) {
-                        _state.value = RenderPackageUi(open.dir, notice = UiNotice(UiText.PACKAGE_VM_NO_SOUND)); return@launch
+                    val written = video != null && write != null &&
+                        runCatching { fs.createDirectories(soundFile.substringBeforeLast('/')) }.let { write(joinPath(open.dir, video.file), soundFile, video.audioLeadMs) }
+                    when {
+                        written -> PackageSound(PackageFile.SOUND, VideoTranscriber.videoKey(video!!), video.durationMs)
+                        plan.run == VmStage.TRANSCRIBE.name -> { _state.value = RenderPackageUi(open.dir, notice = UiNotice(UiText.PACKAGE_VM_NO_SOUND)); return@launch }
+                        else -> null // the VM then renders only the same file
                     }
-                    PackageSound(PackageFile.SOUND, VideoTranscriber.videoKey(video), video.durationMs)
                 } else null
                 val full = plan.copy(format = RenderPlan.FORMAT, app = app, font = fontPath, lexicon = lexicon().confirmed, leftOut = left.wanted,
                     packedFrom = PackedFrom(open.project.id, open.project.updatedAt), sound = sound)
@@ -215,9 +217,11 @@ class RenderPackageModel(
             } catch (e: Exception) {
                 _state.value = RenderPackageUi(open.dir, notice = UiNotice(UiText.RESULT_DETAIL, "detail" to (e.message ?: e::class.simpleName.orEmpty())))
             } finally {
-                runCatching { if (fs.exists(soundFile)) fs.deleteFile(soundFile) }
-                // Stopped or failed too: Make package comes back, unless a newer run owns the card now.
-                if (job === coroutineContext[Job]) _state.update { if (it.dir == open.dir && it.busy) it.copy(busy = false) else it }
+                // Stopped or failed too: Make package comes back, unless a newer run owns the card (and the sound) now.
+                if (job === coroutineContext[Job]) {
+                    runCatching { if (fs.exists(soundFile)) fs.deleteFile(soundFile) }
+                    _state.update { if (it.dir == open.dir && it.busy) it.copy(busy = false) else it }
+                }
             }
         }
         job = run

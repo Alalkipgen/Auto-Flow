@@ -135,8 +135,9 @@ Each is done fully or dropped. Bars are fixed here, before anything is measured.
      as from the video; a span read from the start differs by at most 5 of 32767; later spans sit
      0.19 ms apart; pauses land on the video's timeline.
    - The record keeps the video's `videoKey` and length, so transcribe's work key and Resume match.
-   - Only in the package, never in the project; return packages leave it out. A package carries it when
-     its next stages include transcribe, or render from a link (the copy check in VM render).
+   - Only in the package, never in the project; return packages leave it out. Every Package for VM
+     carries it: transcribe needs it, and render checks another copy of the video against it (without
+     it, the VM renders only the same file).
    - `PauseFinder` gets the video's lead, so the phone (reading the video) and the VM (reading the
      sound file) find the same pauses.
    - Done: late-lead, early-lead, TS and VFR fixtures give the same speech start within 1 ms and the

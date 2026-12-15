@@ -320,8 +320,9 @@ button. A headless render of a project saved after its `render.json` uses the pr
 **Package for VM** (every Dubbing step, in the step bar) makes a Config only package whose
 `render.json` `run` names where a VM run starts (`VmStage.next` in `:core`): `TRANSCRIBE` while there
 are no lines, `SPEAK` once the script is approved and a line has no current take, `RENDER` when every
-line has one, none while lines wait for translation or approval. When the VM transcribes, the package
-carries the video's sound as `sound.flac` (Sound in package, `render.json` `sound`); a project never
+line has one, none while lines wait for translation or approval. The package carries the video's
+sound as `sound.flac` (Sound in package, `render.json` `sound`): transcribe needs it, render checks
+another copy of the video against it and goes without it when it cannot be written; a project never
 keeps or packs its own. A video from Link import keeps its link as `SourceVideo.link`. When the VM renders (next stage speak
 or render), the dialog says where it gets the video: that link, a link the owner pastes
 (`render.json` `videoLink`), or a file given with `--source`. A `.ts`
