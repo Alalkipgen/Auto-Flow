@@ -72,6 +72,7 @@ class VmRun(
         val quick = session.open?.project?.subtitles?.quick
         val m = model ?: quick?.model
         var made: String? = null
+        val phoneVideo = session.projectAt(dir)?.subtitles?.video
         var skipped: String? = null
         // Render after speak or as the stage: the video first (a gate when it is not the project's), then the export.
         suspend fun renderNow(r: VmRender): Result? = when (val x = r.render(dir)) {
@@ -99,6 +100,8 @@ class VmRun(
                 }
             }
         }
+        // The copy check may have pointed the record at another copy for this render; the return keeps the phone's.
+        phoneVideo?.let { v -> session.projectAt(dir)?.takeIf { it.subtitles?.video != v }?.let { point(dir, it.id, v) } }
         skipped?.let { log("RENDER skipped: $it") }
         val how = when (stage) {
             VmStage.TRANSCRIBE -> "model ${m?.takeIf { it.isNotEmpty() } ?: "the language's own"}"

@@ -168,7 +168,8 @@ Heavy stages on a Linux VM from Config only packages ([specs/vm-work.md](specs/v
 6. VM render: in progress. Done: Link import keeps the link in the project (`SourceVideo.link`);
    the package dialog says where the VM gets the video (or takes a pasted link); `--run` renders
    after speak or as the stage with the video from `--source` or fetched by its link (kept in
-   `--home`). Open: the copy check, voice removal on the VM.
+   `--home`); another copy passes the copy check (picture size, length, sound within one frame).
+   Open: voice removal on the VM; the owner's checks (a YouTube copy, a shifted copy).
 7. Translate with a chat app: open.
 
 Decided later: On-device translate gate, then One-trip dub.

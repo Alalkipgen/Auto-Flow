@@ -174,6 +174,31 @@ class VmRunTest {
     }
 
     @Test
+    fun aCopyRendersWithItsOwnRecordAndTheReturnKeepsThePhones(): Unit = runBlocking {
+        unpacked(run = "RENDER")
+        val copy = video.copy(sizeBytes = 90, durationMs = 2_300, audioLeadMs = 0)
+        val seen = mutableListOf<SourceVideo?>()
+        val checked = object : VmRender {
+            override suspend fun video(dir: String): VmVideo {
+                val p = session.projectAt(dir)!!
+                session.update(dir, p.id) { it.copy(subtitles = it.subtitles?.copy(video = copy)) }
+                return VmVideo.There
+            }
+            override suspend fun render(dir: String): PackageRenderResult {
+                seen += session.projectAt(dir)!!.subtitles?.video
+                return PackageRenderResult.Done("$dir/exports/Film.mp4")
+            }
+        }
+        val done = assertIs<VmRun.Result.Done>(vm(r = checked).run(dir, out, "Film"))
+        assertEquals(listOf<SourceVideo?>(copy), seen, "the render reads the copy's size, length and lead")
+        ZipFile(done.back).use { z ->
+            val project = CoreJson.decodeFromString(io.github.alalkipgen.autoflow.core.model.Project.serializer(),
+                z.getInputStream(z.getEntry("Film.autoflow/project.json")).readBytes().decodeToString())
+            assertEquals(video, project.subtitles?.video, "the phone's record goes back")
+        }
+    }
+
+    @Test
     fun speakRendersWhenTheVideoIsAtHand(): Unit = runBlocking {
         unpacked(run = "SPEAK")
         val done = assertIs<VmRun.Result.Done>(vm(r = render(VmVideo.There)).run(dir, out, "Film"))

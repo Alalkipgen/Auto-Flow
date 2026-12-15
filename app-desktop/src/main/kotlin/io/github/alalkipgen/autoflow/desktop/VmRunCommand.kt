@@ -25,6 +25,9 @@ import io.github.alalkipgen.autoflow.ui.pack.PackageRenderer
 import io.github.alalkipgen.autoflow.ui.pack.RenderPlan
 import io.github.alalkipgen.autoflow.ui.pack.VmRender
 import io.github.alalkipgen.autoflow.ui.pack.VmVideo
+import io.github.alalkipgen.autoflow.ui.pack.VmCopyCheck
+import io.github.alalkipgen.autoflow.media.audio.SpanPcm
+import io.github.alalkipgen.autoflow.media.probe.MediaProbe
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import io.github.alalkipgen.autoflow.ui.pack.VmLinkVideo
 import io.github.alalkipgen.autoflow.ui.link.LinkImport
@@ -228,7 +231,39 @@ object VmRunCommand {
                 is VmLinkVideo.Got.Failed -> return VmVideo.Missing(got.reason)
                 is VmLinkVideo.Got.Ok -> File(got.path)
             }
-            return HeadlessRender.sources(File(dir), source, fs, media)?.let { VmVideo.Refused(it.first) } ?: VmVideo.There
+            val same = HeadlessRender.sources(File(dir), source, fs, media) ?: return VmVideo.There
+            return copy(dir, plan, source) ?: VmVideo.Refused(same.first)
+        }
+
+        /**
+         * Not the same file: the copy check (one video), then the copy goes in at the video's path and the record takes
+         * its own size, length and lead for this render (VmRun gives the return the phone's). Null = no check here.
+         */
+        private suspend fun copy(dir: String, plan: RenderPlan?, source: File): VmVideo? {
+            val session = koin.get<ProjectSession>()
+            val project = session.projectAt(dir) ?: return null
+            val phone = project.subtitles?.video?.takeIf { v -> plan?.leftOut?.map { it.path } == listOf(v.file) } ?: return null
+            val runner = media.runner ?: return null
+            val ffmpeg = media.ffmpeg() ?: return null
+            val work = joinPath(koin.get<AppDirs>().root, LINK_WORK)
+            val info = (MediaProbe(runner, media.ffprobe() ?: return null).probe(source.path, work) as? MediaProbe.Result.Ok)?.info
+                ?: return VmVideo.Refused("The copy ${source.name} cannot be read.")
+            val copy = phone.copy(sizeBytes = source.length(), durationMs = info.durationMs, width = info.width ?: 0, height = info.height ?: 0,
+                fps = info.fps ?: phone.fps, audioLeadMs = info.audioLeadMs, originalSizeBytes = 0)
+            val sound = plan?.sound?.file?.let { joinPath(dir, it) }?.takeIf { fs.exists(it) }
+            line("CHECK ${source.name}")
+            val pcm = SpanPcm(runner, ffmpeg, fs)
+            val read = VmCopyCheck.Read { file, from, to, lead -> (pcm.read(file, from, to, work, leadMs = lead) as? SpanPcm.Result.Read)?.samples }
+            return when (val r = VmCopyCheck.check(phone, sound, copy, source.path, read)) {
+                is VmCopyCheck.Result.Refused -> VmVideo.Refused(r.reason)
+                is VmCopyCheck.Result.Ok -> {
+                    val at = File(dir, phone.file).apply { parentFile.mkdirs() }
+                    Files.copy(source.toPath(), at.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                    session.update(dir, project.id) { p -> p.copy(subtitles = p.subtitles?.copy(video = r.copy)) }
+                    line("COPY ${source.name} passed the copy check")
+                    VmVideo.There
+                }
+            }
         }
 
         /** The video by its link (the package's pasted one, else Link import's), kept in `--home`; null = no link. */
