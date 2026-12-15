@@ -319,7 +319,8 @@ button. A headless render of a project saved after its `render.json` uses the pr
 **Package for VM** (every Dubbing step, in the step bar) makes a Config only package whose
 `render.json` `run` names where a VM run starts (`VmStage.next` in `:core`): `TRANSCRIBE` while there
 are no lines, `SPEAK` once the script is approved and a line has no current take, `RENDER` when every
-line has one, none while lines wait for translation or approval.
+line has one, none while lines wait for translation or approval. A `.ts` rewrapped at import keeps
+its size as `originalSizeBytes`, so the owner's own `.ts` is accepted too and rewrapped on the way in.
 
 Exit codes: 0 done (the file is printed as `OUTPUT <path>`), 1 the render failed (`FAILED …`), 2 bad
 arguments or not a package. It needs only ffmpeg and no key; it uses its own app folder. The Linux

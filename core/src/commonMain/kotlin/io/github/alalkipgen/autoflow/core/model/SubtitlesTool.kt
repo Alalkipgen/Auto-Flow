@@ -22,6 +22,10 @@ data class SourceVideo(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val audioLeadMs: Long = 0,
+    /** The size of the file the owner chose when import rewrapped it (`.ts` → `source/movie.mkv`); 0 = [file] is that file. */
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val originalSizeBytes: Long = 0,
 )
 
 /** `project.subtitles` of a [Mode.SUBTITLES] project. */

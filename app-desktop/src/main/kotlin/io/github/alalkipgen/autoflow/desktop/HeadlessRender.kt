@@ -168,7 +168,7 @@ object HeadlessRender {
             .sortedBy { it.name }.map { it.path } else listOf(source.path)
         val match = runBlocking { ConfigOnly.match(missing, files, fs) { media.videoDurationMs(it) } }
         if (match !is ConfigOnly.Match.Ok) return ConfigOnly.notice(match)!!.text(UiLanguage.ENGLISH) to BAD_ARGS
-        return ConfigOnly.copyIn(fs, path, match.files)?.let { it to FAILED }
+        return runBlocking { ConfigOnly.copyIn(fs, path, match.files, io.github.alalkipgen.autoflow.ui.projects.MovieRewrap.with(media)) }?.let { it to FAILED }
     }
 
     /** Lines to stdout and to `autoflow-render.log` in the output folder. */
