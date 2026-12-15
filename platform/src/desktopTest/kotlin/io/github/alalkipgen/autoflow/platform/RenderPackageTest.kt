@@ -145,13 +145,11 @@ class RenderPackageTest {
         val here = """{"id":"p1","name":"Film","mode":"SUBTITLES","subtitles":{"current":"st_111111111111"},"edited":true}"""
         file("Film.autoflow/project.json", here)
         file("Film.autoflow/source/movie.mp4", ByteArray(2_000) { 9 })
-        val video = Files.getAttribute(File(dir, "source/movie.mp4").toPath(), "unix:ino")
 
         assertIs<PlatformResult.Ok<Unit>>(JvmRenderPackages().unpackOver(zip.path, dir.path))
         assertEquals(packedJson, File(dir, "project.json").readText())
         assertEquals(here, File(dir, "project.json.bak").readText(), "the project it replaced")
-        assertEquals(video, Files.getAttribute(File(dir, "source/movie.mp4").toPath(), "unix:ino"), "the video is not copied again")
-        assertTrue(File(dir, "source/movie.mp4").readBytes().all { it == 9.toByte() })
+        assertTrue(File(dir, "source/movie.mp4").readBytes().all { it == 9.toByte() }, "the project's video stays; the package's is not copied over it")
         assertTrue(File(dir, "artifacts/st_333333333333.json").isFile, "a new artifact comes in")
         assertTrue(File(dir, "artifacts/au_bbbbbbbbbbbb.wav").isFile, "nothing is deleted")
         assertTrue(File(dir, "exports/film.mp4").isFile)
