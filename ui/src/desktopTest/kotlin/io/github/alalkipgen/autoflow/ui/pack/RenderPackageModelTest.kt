@@ -2,6 +2,8 @@ package io.github.alalkipgen.autoflow.ui.pack
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -10,11 +12,13 @@ import androidx.compose.ui.test.runComposeUiTest
 import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.library.LibraryStore
 import io.github.alalkipgen.autoflow.core.model.CoreJson
+import io.github.alalkipgen.autoflow.core.model.DubbingTool
 import io.github.alalkipgen.autoflow.core.model.Mode
 import io.github.alalkipgen.autoflow.core.model.SourceVideo
 import io.github.alalkipgen.autoflow.core.model.SubtitlesTool
 import io.github.alalkipgen.autoflow.core.recap.Lexicon
 import io.github.alalkipgen.autoflow.core.recap.LexiconEntry
+import io.github.alalkipgen.autoflow.core.recap.VoiceLock
 import io.github.alalkipgen.autoflow.core.store.ProjectStore
 import io.github.alalkipgen.autoflow.platform.JvmFs
 import io.github.alalkipgen.autoflow.platform.JvmRenderPackages
@@ -31,6 +35,7 @@ import io.github.alalkipgen.autoflow.ui.projects.ProjectIndex
 import io.github.alalkipgen.autoflow.ui.projects.ProjectSession
 import io.github.alalkipgen.autoflow.ui.settings.FakePicker
 import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
+import io.github.alalkipgen.autoflow.ui.voice.OnDeviceVoices
 import java.io.File
 import java.nio.file.Files
 import java.util.Base64
@@ -281,6 +286,26 @@ class RenderPackageModelTest {
         onNodeWithTag("package-vm-make").performClick()
         waitUntil(timeoutMillis = 60_000) { onAllNodesWithTag("package-vm-notice").fetchSemanticsNodes().isNotEmpty() }
         assertEquals("SPEAK", RenderPlan.decode(JvmRenderPackages().let { p -> runBlocking { (p.read(assertNotNull(model.state.value.zip), RenderPlan.FILE) as PlatformResult.Ok).value!! } })?.run)
+    }
+
+    /** Package for VM at speak: a Gemini voice stops Make; My voice waits for "The VM has my clip". */
+    @Test
+    fun thePackageForVmDialogGivesTheVmOnlyVoicesItRuns() = runComposeUiTest {
+        val o = open()
+        fun voice(lock: VoiceLock) = current.set(OpenProject(dir, (store.save(dir, session.projectAt(dir)!!.copy(dubbing = DubbingTool(lock = lock))) as CoreResult.Ok).value))
+        voice(VoiceLock("gemini", "gemini-tts", "Charon", "my"))
+        val model = model()
+        val speak = io.github.alalkipgen.autoflow.core.dubbing.VmStage.SPEAK
+        assertEquals(UiText.PACKAGE_VM_VOICE_KEY, model.vmVoice(speak, myClip = true))
+        assertNull(model.vmVoice(io.github.alalkipgen.autoflow.core.dubbing.VmStage.RENDER, myClip = false), "only speak asks")
+        voice(VoiceLock(OnDeviceVoices.PROVIDER, "voxcpm2", OnDeviceVoices.CLONE_VOICE, "my"))
+        setContent { PackageForVmDialog(model, { RenderPlan(mode = Mode.DUBBING) }, speak) {} }
+        onNodeWithTag("package-vm-voice").assertExists()
+        onNodeWithTag("package-vm-make").assertIsNotEnabled()
+        onNodeWithTag("package-vm-clip").performClick()
+        onNodeWithTag("package-vm-voice").assertDoesNotExist()
+        onNodeWithTag("package-vm-make").assertIsEnabled()
+        assertEquals(dir, o.dir)
     }
 
     @Test

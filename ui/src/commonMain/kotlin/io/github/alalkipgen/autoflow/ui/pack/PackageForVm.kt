@@ -17,6 +17,7 @@ import io.github.alalkipgen.autoflow.ui.components.GlassDialog
 import io.github.alalkipgen.autoflow.ui.components.GlassDialogAction
 import io.github.alalkipgen.autoflow.ui.components.GlassDialogButtons
 import io.github.alalkipgen.autoflow.ui.components.GlassIconButton
+import io.github.alalkipgen.autoflow.ui.components.GlassSwitchRow
 import io.github.alalkipgen.autoflow.ui.theme.GlassShapes
 import io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.My
@@ -50,6 +51,11 @@ internal fun PackageForVmDialog(model: RenderPackageModel, plan: () -> RenderPla
     GlassDialog(onClose, AfIcons.Fill.Box, AutoFlowColors.Info, My.breakSyllables(title), Modifier.testTag("package-vm-dialog")) {
         AfText(My.breakSyllables(tr(UiText.PACKAGE_VM_HINT)), muted = true)
         AfText(My.breakSyllables(tr(stageText(stage))), Modifier.testTag("package-vm-stage"))
+        // Only voices the VM can run: My voice once the owner says the VM has his clip.
+        var clip by remember { mutableStateOf(false) }
+        if (model.vmMyVoice(stage)) GlassSwitchRow(My.breakSyllables(tr(UiText.PACKAGE_VM_MY_CLIP)), clip, { clip = it }, Modifier.testTag("package-vm-clip"))
+        val voice = model.vmVoice(stage, clip)
+        voice?.let { GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(it)), AutoFlowColors.Amber, textModifier = Modifier.testTag("package-vm-voice")) }
         if (s.busy) AfText(My.breakSyllables(tr(UiText.PACKAGE_MAKING, "percent" to (s.progress * 100).toInt())), Modifier.testTag("package-vm-busy"))
         s.notice?.let {
             val text = My.breakSyllables(it.text(LocalUiLanguage.current)).replace("/", "/\u200B").replace("\\", "\\\u200B")
@@ -63,7 +69,7 @@ internal fun PackageForVmDialog(model: RenderPackageModel, plan: () -> RenderPla
             else -> GlassDialogAction(tr(UiText.OPEN_FOLDER), { model.openFolder() }, icon = AfIcons.Regular.Folder, tag = "package-vm-folder")
         }
         val make = GlassDialogAction(tr(UiText.PACKAGE_VM_MAKE), { model.packForVm(plan(), stage) }, if (done) ButtonKind.Secondary else ButtonKind.Primary,
-            AfIcons.Regular.Box, enabled = !s.busy, tag = "package-vm-make")
+            AfIcons.Regular.Box, enabled = !s.busy && voice == null, tag = "package-vm-make")
         GlassDialogButtons(GlassDialogAction(tr(UiText.CLOSE), onClose, tag = "package-vm-close"), *listOfNotNull(make, after).toTypedArray())
     }
 }
