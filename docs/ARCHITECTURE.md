@@ -155,6 +155,11 @@ sealed interface AiResult<T> // Ok(value, usage) · RateLimited(retryAfterMs) ·
   connection after 0.5–1.5 s; a refusal is not.
 - **Manual AI.** `ManualTextProvider` / `ManualRun`: the exact request is shown to copy, the pasted
   answer goes through the same checks. `ManualImageProvider` does the same for reference images.
+- **Translate with a chat app.** `ChatTranslate` (`:core`, pure): Translate's own lines out as
+  `.srt` (numbered from 1, time order, optionally a part by time); the chat app's answer is read
+  through its habits (code fence, talk, `→`, no hours, Myanmar digits) and refused whole when the
+  count, a number or a time differs (the first cue named). Each line is checked as the text service
+  checks it, plus Zawgyi and "not Burmese"; good lines go in with `SubtitleTranslate.apply`.
 - **Validate and repair.** Every ID-keyed answer is checked (each asked ID once, nothing unknown) and
   repaired once; a part that still fails fails alone.
 - **Model config.** `config/models.json` holds model names, candidates, limits, costs, voices, the

@@ -172,7 +172,10 @@ Heavy stages on a Linux VM from Config only packages ([specs/vm-work.md](specs/v
    Remove the original voices runs voice removal on the VM (`--fetch-models remove`) or stops; a
    take too long for its line stops before render. Open: the owner's checks (a YouTube copy, a
    shifted copy, a phone render to compare).
-7. Translate with a chat app: open.
+7. Translate with a chat app: in progress. Done: `ChatTranslate` exports Translate's lines as
+   `.srt`, reads a chat app's answer, refuses a changed file with the cue named and checks each line.
+   Open: the Translate step's "Chat app (.srt)" way with the export kept in project state, Copy
+   instructions, Export the lines left, the owner's clip in the Gemini, ChatGPT and Claude apps.
 
 Decided later: On-device translate gate, then One-trip dub.
 

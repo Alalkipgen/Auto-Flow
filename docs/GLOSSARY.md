@@ -178,7 +178,7 @@ feature gets its name here first.
 
 | Name | What it does (one line) | Code (main file or class) |
 |---|---|---|
-| Translate with a chat app | Lines out as `.srt` for a chat app, the Burmese back into the same lines (planned) | `docs/specs/vm-work.md` |
+| Translate with a chat app | Lines out as `.srt` for a chat app, the Burmese back into the same lines | `ChatTranslate`, `docs/specs/vm-work.md` |
 | On-device translate | A translation model run on the device, for One-trip dub on a VM (planned, gated) | `docs/specs/vm-work.md` |
 | Capability router | The one place that picks who answers each kind of AI work | `CapabilityRouter` |
 | Model config | Model names, candidates, limits and costs in `config/models.json`, never in code | `ModelConfig` |
