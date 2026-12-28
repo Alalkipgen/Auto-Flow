@@ -15,7 +15,9 @@ import com.alal.yft.extractor.api.SiteExtractionRequest
 import com.alal.yft.extractor.api.SiteExtractionResult
 import com.alal.yft.extractor.api.SiteExtractor
 import com.alal.yft.extractor.sites.facebook.FacebookExtractor
+import com.alal.yft.extractor.sites.instagram.InstagramExtractor
 import com.alal.yft.extractor.sites.tiktok.TikTokExtractor
+import com.alal.yft.extractor.sites.vk.VkExtractor
 import com.alal.yft.extractor.sites.youtube.YouTubeExtractor
 import io.github.alalkipgen.autoflow.core.link.LinkChoice
 import io.github.alalkipgen.autoflow.core.link.LinkFailure
@@ -32,7 +34,7 @@ import java.io.File
 import java.net.URLDecoder
 
 /**
- * Link import's lookup: YFT's own YouTube, Facebook and TikTok adapters, signed out — no browser session, no cookie of
+ * Link import's lookup: YFT's own site adapters, signed out — no browser session, no cookie of
  * the user ([BrowserRequestContext] empty), the link sent only to its own site. YouTube's player script, when an
  * answer needs it, runs in quickjs-ng [qjs] (`QjsSolverEngine`); without it YouTube is asked only through the clients
  * that need none. A direct file link is checked with one byte for its size. The answer's files become [LinkOffer]s,
@@ -50,6 +52,8 @@ class SiteLinkLookup(
     private val sites: Map<LinkSite, SiteExtractor> = mapOf(
         LinkSite.FACEBOOK to FacebookExtractor(http),
         LinkSite.TIKTOK to TikTokExtractor(http),
+        LinkSite.VK to VkExtractor(http),
+        LinkSite.INSTAGRAM to InstagramExtractor(http),
     )
 
     /** YouTube with the player script run in `qjs`; kept once `qjs` is there, else asked again next time. */
@@ -74,7 +78,7 @@ class SiteLinkLookup(
                 val c = offers.first { it.first === chosen.offer }.second
                 val sized = sized(chosen)
                 val choices = LinkFormats.choices(all, chosen).map { if (it == chosen) sized else it }
-                LinkLook.Found(LinkFound(target.site, title(c), c.durationMillis?.takeIf { it > 0 }, sized, choices))
+                LinkLook.Found(LinkFound(target.site, title(c), statedDuration(target.site, c.durationMillis), sized, choices))
             }
         }
     }
@@ -101,12 +105,12 @@ class SiteLinkLookup(
         private const val PROBE_MS = 10_000L
 
         /**
-         * A candidate as an offer (null for a stream list, a preview, an ad, DRM or sound alone). The height is the
+         * A candidate as an offer (null for a stream list (HLS or DASH), a preview, an ad, DRM or sound alone). The height is the
          * picture's shorter side, so a portrait 720×1280 file counts as 720p. [soundInside]: the site's whole files
          * carry sound though only the picture codec is named (TikTok); the merge check still asks for a sound track.
          */
         internal fun offer(c: MediaCandidate, soundInside: Boolean = false): Pair<LinkOffer, MediaCandidate>? {
-            if (c.kind == MediaKind.HLS || c.kind == MediaKind.UNKNOWN || c.pageRole == PageMediaRole.PREVIEW || c.adSign != null || c.drmHint == true) return null
+            if (c.kind == MediaKind.HLS || c.kind == MediaKind.DASH || c.kind == MediaKind.UNKNOWN || c.pageRole == PageMediaRole.PREVIEW || c.adSign != null || c.drmHint == true) return null
             if (c.mimeType?.startsWith("audio/") == true) return null
             val headers = c.requestContext.replayHeaders()
             val videoCodec = c.codecs.firstOrNull { LinkFormats.audio(it) == null }
@@ -132,6 +136,13 @@ class SiteLinkLookup(
         }
 
         private fun shortSide(c: MediaCandidate): Int? = listOfNotNull(c.width, c.height).filter { it > 0 }.minOrNull()
+
+        /**
+         * The stated length for the merge check. VK states whole seconds, rounded down (a 35.0 s file says 34), so half
+         * a second is added to put the check's ±1 s around the real length.
+         */
+        internal fun statedDuration(site: LinkSite, millis: Long?): Long? =
+            millis?.takeIf { it > 0 }?.let { if (site == LinkSite.VK) it + 500 else it }
 
         /** The site's title without a quality label the adapter may add after ` · `. */
         private fun title(c: MediaCandidate): String? = c.title?.substringBefore(" · ")?.trim()?.take(200)

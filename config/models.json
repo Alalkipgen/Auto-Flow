@@ -159,5 +159,7 @@
                                  "gemini-2.5-flash-preview-tts": { "input": 0.50, "output": 10.00 } } },
   "linkSites": { "youtube": { "on": true, "messageMy": "", "messageEn": "" },
                  "facebook": { "on": true, "messageMy": "", "messageEn": "" },
-                 "tiktok": { "on": true, "messageMy": "", "messageEn": "" } }
+                 "tiktok": { "on": true, "messageMy": "", "messageEn": "" },
+                 "vk": { "on": true, "messageMy": "", "messageEn": "" },
+                 "instagram": { "on": true, "messageMy": "", "messageEn": "" } }
 }
