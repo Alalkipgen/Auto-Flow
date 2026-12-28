@@ -30,14 +30,16 @@ object ZawgyiConvert {
     /**
      * Spellings Zawgyi never produces: medial HA U+103E; an asat after a letter that takes no ya-pin; U+103D after a
      * consonant that takes no ha-htoe (Zawgyi's ha); U+103B not before a consonant (Zawgyi's ya-yit comes first); a
-     * stack under a letter that Burmese words never end in (there Zawgyi's U+1039 would be an asat); ိုလ်.
+     * stack under a letter that Burmese words never end in (there Zawgyi's U+1039 would be an asat); ိုလ်; ေ not before
+     * a consonant, ya-yit or Zawgyi letter (Zawgyi types ေ first, so never at a word's end or before ာ, း or ့).
      */
     private val UNICODE_ONLY = Regex(
         "\u103E|[\u1004\u1009\u100A\u1010\u1014\u101A\u102B\u102C]\u103A|" +
             "[\u1000-\u1003\u1005-\u1008\u100B-\u100E\u1010-\u1013\u1015-\u1018\u101E\u101F\u1021]\u103D|" +
             "\u103B(?![\u1000-\u1021])|" +
             "[\u1002\u1003\u1006-\u1008\u100B-\u100F\u1012\u1013\u1016-\u1018\u101B-\u1021]\u1039[\u1000-\u1021]|" +
-            "\u102D\u102F\u101C\u103A(?![\u102B-\u103E])",
+            "\u102D\u102F\u101C\u103A(?![\u102B-\u103E])|" +
+            "\u1031(?![\u1000-\u1021\u103B\u103F\u1040\u1047\u107E-\u1084\u108F\u1090])",
     )
 
     private fun rule(from: String, to: String) = Regex(from) to to

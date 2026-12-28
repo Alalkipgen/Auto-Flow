@@ -3,7 +3,9 @@ package io.github.alalkipgen.autoflow.android.ai
 import android.content.Context
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import io.github.alalkipgen.autoflow.core.recap.AiJob
 import io.github.alalkipgen.autoflow.core.recap.AiJobExecutor
@@ -115,11 +117,14 @@ class WorkManagerAiJobRunner internal constructor(
             }
         }
 
+        /** One [AiWorker] run of [jobId], expedited (Android starts it sooner within its quota, else as ordinary work). */
+        internal fun request(jobId: String): OneTimeWorkRequest = OneTimeWorkRequestBuilder<AiWorker>()
+            .setInputData(Data.Builder().putString(AiWorker.KEY_JOB_ID, jobId).build())
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            .build()
+
         private fun appendWork(context: Context, jobId: String) {
-            val request = OneTimeWorkRequestBuilder<AiWorker>()
-                .setInputData(Data.Builder().putString(AiWorker.KEY_JOB_ID, jobId).build())
-                .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(AiWorker.CHAIN_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+            WorkManager.getInstance(context).enqueueUniqueWork(AiWorker.CHAIN_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, request(jobId))
         }
     }
 }

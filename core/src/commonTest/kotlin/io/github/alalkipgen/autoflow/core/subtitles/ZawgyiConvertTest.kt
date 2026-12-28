@@ -16,6 +16,7 @@ class ZawgyiConvertTest {
         "\u107F\u1015\u102E\u1038\u107F\u1015\u102E" to "ပြီးပြီ",
         "\u1080\u1000\u102D\u1033\u1038\u1005\u102C\u1038" to "ကြိုးစား",
         "\u1021\u102D\u1019\u1039\u1031\u101B\u103D\u1095" to "အိမ်ရှေ့",
+        "\u1021\u1031\u1019" to "အမေ",
     )
 
     @Test fun kinziIsSpelledAfterItsConsonant() = check(
@@ -53,7 +54,7 @@ class ZawgyiConvertTest {
         listOf(
             "မြန်မာ", "ကြောင်", "နေကောင်းလား", "မင်္ဂလာပါ", "သင်္ဘော", "သွား", "သွားမယ်", "ဒီည ထွက်သွားရမယ်။", "ကျွန်တော်",
             "လျှင်", "ဗုဒ္ဓ", "တက္ကသိုလ်", "ဝမ်းသာပါတယ်", "အိမ်ရှေ့", "ရွှေ", "ခေါ်", "၂၀၂၄ ခုနှစ်", "အင်္ကျီ", "ဂျပန်",
-            "ဘာလဲ", "ကို", "We have to leave tonight.", "[♪]",
+            "ဘာလဲ", "ကို", "မေမေ", "အမေ", "ပေး", "ပြော", "We have to leave tonight.", "[♪]",
         ).forEach { assertEquals(it, ZawgyiConvert.toUnicode(it), it) }
     }
 

@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.android.ai
 
+import androidx.work.OutOfQuotaPolicy
 import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
 import io.github.alalkipgen.autoflow.core.recap.AiJob
 import io.github.alalkipgen.autoflow.core.recap.AiJobKind
@@ -78,5 +79,12 @@ class WorkManagerAiJobRunnerTest {
         assertEquals(AiJobState.CANCELLED, store.load("a")!!.state)
         assertEquals(AiJobState.DONE, store.load("d")!!.state)
         assertEquals(emptyList(), chain)
+    }
+
+    @Test fun everyRunIsAskedForAsExpeditedWork() {
+        val spec = WorkManagerAiJobRunner.request("j1").workSpec
+        assertTrue(spec.expedited)
+        assertEquals(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST, spec.outOfQuotaPolicy, "over quota it still runs")
+        assertEquals("j1", spec.input.getString(AiWorker.KEY_JOB_ID))
     }
 }

@@ -1,6 +1,7 @@
 package io.github.alalkipgen.autoflow.desktop
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
@@ -15,10 +16,14 @@ import androidx.compose.ui.window.WindowExceptionHandlerFactory
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import io.github.alalkipgen.autoflow.ai.registry.aiModule
+import io.github.alalkipgen.autoflow.media.render.RenderQueue
 import io.github.alalkipgen.autoflow.platform.AppDirs
 import io.github.alalkipgen.autoflow.platform.desktop
 import io.github.alalkipgen.autoflow.ui.di.uiModule
+import io.github.alalkipgen.autoflow.ui.media.InProcessRenderQueue
 import io.github.alalkipgen.autoflow.ui.shell.App
+import io.github.alalkipgen.autoflow.ui.shell.CloseGuard
+import io.github.alalkipgen.autoflow.ui.shell.CloseGuardDialog
 import java.awt.Frame
 import org.jetbrains.skia.Image
 import org.koin.core.context.GlobalContext
@@ -64,20 +69,35 @@ fun main(args: Array<String>) {
     var mainWindow: Frame? = null
     startKoin { modules(desktopModule { mainWindow }, uiModule, aiModule) }
     application {
+        val closing = remember {
+            CloseGuard(
+                rendering = { (GlobalContext.get().getOrNull<RenderQueue>() as? InProcessRenderQueue)?.busy == true },
+                exit = ::exitApplication,
+            )
+        }
         CompositionLocalProvider(LocalWindowExceptionHandlerFactory provides crashLog.windowHandlers()) {
             Window(
-                onCloseRequest = ::exitApplication,
+                onCloseRequest = {
+                    closing.request()
+                    if (closing.asking) mainWindow?.showInFront()
+                },
                 title = "Auto Flow",
                 icon = appIcon(),
                 state = rememberWindowState(size = DpSize(1280.dp, 800.dp)),
             ) {
                 mainWindow = window
-                App()
+                App(overlay = { CloseGuardDialog(closing) })
             }
         }
     }
     stopBackgroundWork(GlobalContext.get()) // no ffmpeg or AI job outlives the window
     stopKoin() // closes the AI HTTP client
+}
+
+/** A window closed from the taskbar while minimised comes up, so its question can be seen. */
+private fun Frame.showInFront() {
+    extendedState = extendedState and Frame.ICONIFIED.inv()
+    toFront()
 }
 
 /**

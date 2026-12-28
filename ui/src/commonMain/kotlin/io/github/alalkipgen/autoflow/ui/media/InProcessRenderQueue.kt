@@ -57,6 +57,9 @@ class InProcessRenderQueue(
 
     private data class Entry(val state: MutableStateFlow<RenderState>, val job: RenderJob, val launched: Job? = null)
 
+    /** A render is queued or running, so closing the app now would stop it. */
+    val busy: Boolean get() = entries.value.values.any { !it.state.value.finished }
+
     override fun enqueue(job: RenderJob): String {
         val id = "render${++count}"
         val state = MutableStateFlow<RenderState>(RenderState.Queued)

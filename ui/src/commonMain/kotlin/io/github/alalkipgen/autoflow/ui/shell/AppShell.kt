@@ -119,10 +119,14 @@ internal fun v2EntryScreen(mode: io.github.alalkipgen.autoflow.core.model.Mode):
 
 /**
  * Window content wired to the Koin graph (see `uiModule`): the Studio v2 shell (Home · Projects · Library · Jobs,
- * adaptive). [backHandler] lets Android's Back button step back (see [v2Back]); the desktop has none.
+ * adaptive). [backHandler] lets Android's Back button step back (see [v2Back]); the desktop has none. [overlay] draws
+ * the window's own dialogs in the app's language and font (the desktop's close question).
  */
 @Composable
-fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> }) {
+fun App(
+    backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit = { _, _ -> },
+    overlay: @Composable () -> Unit = {},
+) {
     val model = koinInject<ProviderStatusModel>()
     val aiWarning by model.warning.collectAsState(model.currentWarning())
     val project by koinInject<CurrentProject>().state.collectAsState()
@@ -203,6 +207,7 @@ fun App(backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit 
             }
             // Link import: a project's video pick opens the link dialog first, on every screen.
             linkHost?.let { io.github.alalkipgen.autoflow.ui.link.LinkDialog(it) }
+            overlay()
         }
     }
 }

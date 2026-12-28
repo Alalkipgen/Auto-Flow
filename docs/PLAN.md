@@ -103,6 +103,9 @@ On `main`, not yet released (CHANGELOG, Unreleased).
   old picker copies are deleted at app start (ARCHITECTURE.md › Storage, sync and security).
 - **Zawgyi to Unicode**: the Zawgyi warning on an imported subtitle converts it in one tap
   (specs/subtitles.md, Source).
+- **Close, picture and AI job polish:** the computer app asks before closing during a render, the first
+  tap on a background Image opens the picker, and Android AI jobs are expedited (ARCHITECTURE.md › Jobs;
+  specs/movie-recap.md, Style).
 
 ## Timing work
 
@@ -197,29 +200,16 @@ Heavy stages on a Linux VM from Config only packages ([specs/vm-work.md](specs/v
    after a confirm; Copy instructions (with or without the lines), Export the lines left, long films
    in parts of 100 lines. Open: the owner's clip in the Gemini, ChatGPT and Claude apps.
 
-Decided later: On-device translate gate, then One-trip dub.
+Deferred: the On-device translate gate (Hy-MT3) has not run; One-trip dub waits for it.
 
 ## Open owner decisions
 
-Each has a default in force until the owner decides.
+None open. The answers are in [DECISIONS.md](DECISIONS.md).
 
-- **Shot shortcuts.** Copy prompt (`Ctrl+C`) and approve (`A`) on a selected Music Video shot were
-  designed but never built. Build them, and with which selection and approval rules? Default: no.
-- **Watch at 0.5 fps.** Three rules still assume 1 fps: the 1 s shortest beat, the bench counting a
-  cue as covered within ±1 s of a beat, and the 50 % overlap for duplicate beats. Default: unchanged.
-- **Dubbing voice speed.** Stays 1.0 (no speed-up), as measured by the Voice Bench.
-- **Read-back thresholds.** 10 % / 25 % CER until the bench calibrates them per voice.
-- **Numbers as words for new projects.** Off until the numbers gate passes.
-- **mp3 export.** No; it needs an ffmpeg build with libmp3lame, a licence text and the owner's yes.
-- **Background image with no picture.** Open the picture picker on the first tap instead? Default:
-  no; the preview shows black bars.
-- **Expedited AI jobs on Android.** Ask Android to start AI jobs as expedited work, which allows more
-  background starts within a quota? Default: no; a refused job pauses with Resume.
-- **Closing during a render.** Ask "Stop the render and close?" first? Default: no; closing stops it.
-- **Late suggested lyric times.** Clamp a suggested lyric start to the song's length? It changes saved
-  timings. Default: no; only the storyboard split guards against it.
-- **Windows signing.** Unsigned for v1.0.0; a free open-source certificate (SignPath Foundation, one
-  manual approval per release) after it.
+- **Release backlog.** Windows signing: the installer stays unsigned until a free open-source certificate
+  (SignPath Foundation, one manual approval per release) is set up.
+- **Deferred, gate not run.** On-device translate (Hy-MT3), then One-trip dub
+  ([specs/vm-work.md](specs/vm-work.md)).
 
 ## On-device models after v1.0.2
 

@@ -218,8 +218,9 @@ Limits live in `config/tools.json` `smartFit`.
 - **Layers** `{ id, type, rect, fromMs, toMs, params }`, rect in 0–1 of the output frame, list order =
   drawing order, captions always last: BLUR (`gblur`, optional feather), IMAGE (logo, watermark; a
   missing image fails the render), TEXT (libass at its list position), BORDER, BACKGROUND (blurred
-  copy, image or colour behind the fitted movie when the ratios differ; Background image before a
-  picture is chosen shows black bars, in the preview as in the render; the picture is copied to the
+  copy, image or colour behind the fitted movie when the ratios differ; choosing Image with no picture
+  opens the picker and cancelling it keeps the background as it was; an Image background with no picture
+  (an older project) shows black bars, in the preview as in the render; the picture is copied to the
   project as `library/<name>` and saved by that path, and an older full path into the project's own
   `library/` is rewritten so when the project opens). Layers are edited on the paused output frame;
   Exact frame renders one real frame.
