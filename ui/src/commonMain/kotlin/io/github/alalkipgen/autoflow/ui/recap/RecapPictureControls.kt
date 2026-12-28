@@ -208,9 +208,10 @@ internal fun RecapPictureControls(recap: RecapV2, idle: Boolean, model: RecapMod
             FrameBackground.entries.forEach { b ->
                 chip(b.uiLabel(), v.background == b, {
                     // Image with no picture yet opens the picker at once; cancelling it keeps the background as it was.
-                    if (!idle) Unit
-                    else if (b == FrameBackground.IMAGE && v.backgroundImageFile == null) model.importBackgroundImage()
-                    else model.setVisual { it.copy(background = b) }
+                    if (idle) {
+                        if (b == FrameBackground.IMAGE && v.backgroundImageFile == null) model.importBackgroundImage()
+                        else model.setVisual { it.copy(background = b) }
+                    }
                 })
             }
         }
