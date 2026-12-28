@@ -101,6 +101,16 @@ internal fun RecapTimelinePreview(model: RecapModel, blockId: String? = null, st
                 refresh++
             }
         }
+        // Drag edit mode needs a picture for its handle: a preview not opened yet shows its paused frame here.
+        val dragMode = io.github.alalkipgen.autoflow.ui.dubbing.CaptionPlaceEdit.tool == "recap"
+        LaunchedEffect(dragMode) {
+            if (dragMode && !enabled) {
+                frame = null
+                editFramePrime = LayerEditFramePrime(clock.request)
+                enabled = true
+                refresh++
+            }
+        }
         LaunchedEffect(source.key, outputMs) { model.previewSource.position(source, outputMs) }
         var exact by remember(exactKey) { mutableStateOf<io.github.alalkipgen.autoflow.ui.export.RecapFrames.Result?>(null) }
         var exactBusy by remember(exactKey) { mutableStateOf(false) }
@@ -158,11 +168,13 @@ internal fun RecapTimelinePreview(model: RecapModel, blockId: String? = null, st
                     val raw = frame
                     val assets = images
                     if (editFramePrime == null && raw != null && assets != null) {
+                        // Drag edit mode of the Caption Place (paused, no layer being edited): the preview's taps go to
+                        // its handle instead of picking a layer.
+                        val captionDrag = !playing && edit.draft == null && dragMode
                         if (editLayers) NativeLayerPreview(raw, recap, output, outputMs, captions, assets, model.layerEditor,
-                            !playing && !state.busy && state.recording == null, Modifier.fillMaxSize())
+                            !playing && !state.busy && state.recording == null && !captionDrag, Modifier.fillMaxSize())
                         else NativeOutputPicture(raw, recap, output, outputMs, captions, assets, Modifier.fillMaxSize(), karaoke = karaoke)
-                        // Drag edit mode of the Caption Place: the handle on the caption shown now (paused only).
-                        if (!editLayers && !playing && io.github.alalkipgen.autoflow.ui.dubbing.CaptionPlaceEdit.tool == "recap") RecapCaptionDrag(model, recap, output, outputMs, captions)
+                        if (captionDrag) RecapCaptionDrag(model, recap, output, outputMs, source.timeline.captions)
                     }
                     // Collapsed: the decoder keeps running in a 1 px slot; the idle line would only be clipped there.
                     else if (!(top && collapsed.value)) AfText(tr(UiText.PREPARING_FRAME), muted = true)
@@ -230,11 +242,14 @@ internal fun RecapTimelinePreview(model: RecapModel, blockId: String? = null, st
     }
 }
 
-/** The paused preview's caption in drag edit mode: a handle on its block; the move is saved as the Caption Place's nudges. */
+/**
+ * The paused preview's caption in drag edit mode: a handle on its block; the move is saved as the Caption Place's nudges.
+ * Between captions the handle sits where the first one goes.
+ */
 @androidx.compose.runtime.Composable
 private fun androidx.compose.foundation.layout.BoxScope.RecapCaptionDrag(model: RecapModel, recap: io.github.alalkipgen.autoflow.core.recap.RecapV2,
     output: io.github.alalkipgen.autoflow.media.render.Output, outputMs: Long, captions: List<io.github.alalkipgen.autoflow.core.recap.SrtCue>) {
-    val cue = captions.firstOrNull { outputMs >= it.startMs && outputMs < it.endMs } ?: return
+    val cue = captions.firstOrNull { outputMs >= it.startMs && outputMs < it.endMs } ?: captions.firstOrNull() ?: return
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.matchParentSize()) {
         val o = io.github.alalkipgen.autoflow.media.render.RecapRender.captionOverlay(recap, output, cue, "")
         val block = io.github.alalkipgen.autoflow.media.render.CaptionLayout.block(o, output.width, output.height)

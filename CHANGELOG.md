@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Paused jobs**: a paused AI job (for example a script that stopped at the free-tier limit) now has **Cancel** on its Jobs card, and long-press (or right-click) removes it from history; either way the Needs-you badge clears.
+- **Drag caption on preview**: the handle now shows on Recap **Style** (opening the paused frame if needed) and between captions; while it is on, the big Play, layer picking and Dubbing's hide boxes leave the picture to it, and leaving the switch turns it off.
 
 ## v1.2.0
 

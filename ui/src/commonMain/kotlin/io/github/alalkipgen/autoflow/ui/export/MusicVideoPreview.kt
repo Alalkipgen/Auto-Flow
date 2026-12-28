@@ -145,7 +145,8 @@ internal fun MusicVideoPreview(model: ExportModel, captions: MvCaptionsModel? = 
                 if (showSafe) SafeAreaGuide(io.github.alalkipgen.autoflow.media.render.SafeArea.of(graph.output))
                 BurnedCaption(graph.overlays, positionMs, graph.output.width, graph.output.height, "mv-preview-lyric", all = true,
                     onNudge = if (io.github.alalkipgen.autoflow.ui.dubbing.CaptionPlaceEdit.tool == "mv") { dx, dy -> model.nudge(dx, dy) } else null)
-                if (!playing && video) Box(Modifier.testTag("mv-preview-big-play")) { BigPlay(bar.toggle) }
+                if (!playing && video && io.github.alalkipgen.autoflow.ui.dubbing.CaptionPlaceEdit.tool != "mv")
+                    Box(Modifier.testTag("mv-preview-big-play")) { BigPlay(bar.toggle) }
             }
         }
         val viewport = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp().value }.takeIf { it > 0f } ?: 600f

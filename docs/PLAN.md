@@ -91,6 +91,8 @@ On `main`, not yet released (CHANGELOG, Unreleased).
 
 - **Paused jobs** can be cancelled or removed from Jobs, so a paused run no longer keeps the Needs-you
   badge lit (DESIGN.md › Screens, Jobs).
+- **Drag caption on preview** works on Recap Style, between captions too, and the big Play, layer picking
+  and Dubbing's hide boxes give way to its handle (specs/movie-recap.md, Captions; specs/dubbing.md).
 
 ## Timing work
 

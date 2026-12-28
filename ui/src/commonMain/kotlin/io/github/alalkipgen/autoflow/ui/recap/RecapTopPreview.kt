@@ -96,7 +96,9 @@ internal fun TopPreview(
         }
     }
     val ui = TopPreviewUi(aspect, outputMs, duration, playing, enabled, problem, blockNumber, ticks, made?.frame?.atMs,
-        (shown as? RecapFrames.Result.Failed)?.reason, exactBusy, exactEnabled, !playing && made == null && !editing,
+        (shown as? RecapFrames.Result.Failed)?.reason, exactBusy, exactEnabled,
+        // The big Play would cover the caption drag handle; the Play button below still plays.
+        !playing && made == null && !editing && io.github.alalkipgen.autoflow.ui.dubbing.CaptionPlaceEdit.tool != "recap",
         togglePlay, { seekTo(it) }, onExact)
     // The picture lives in exactly one place: the card, or the Fullscreen window (a new decoder there, same output time).
     // [live] = the decoder runs (Play pressed once, or opened at once, and no playback problem).
@@ -232,7 +234,7 @@ private fun BoxScope.IdleOverlays(ui: TopPreviewUi, play: Boolean) {
     if (!hint && !play) return
     Layout({
         if (hint) AfText(My.breakSyllables(tr(UiText.V3_PREVIEW_IDLE)), muted = true, type = AfType.Caption, textAlign = TextAlign.Center)
-        if (play) BigPlay(ui.togglePlay)
+        if (play) Box(Modifier.testTag("timeline-big-play")) { BigPlay(ui.togglePlay) }
     }, Modifier.matchParentSize()) { measurables, constraints ->
         val pad = 10.dp.roundToPx()
         val loose = constraints.copy(minWidth = 0, minHeight = 0)

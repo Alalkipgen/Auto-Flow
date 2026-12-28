@@ -1,6 +1,7 @@
 package io.github.alalkipgen.autoflow.ui.dubbing
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -31,6 +32,8 @@ internal fun CaptionStyleEditor.nudge(dx: Int, dy: Int) = setPlace((currentStyle
 @Composable
 internal fun CaptionPlaceControls(place: CaptionPlace, onPlace: (CaptionPlace) -> Unit, idle: Boolean, tag: String, anchors: Boolean = true,
     drag: Boolean = true) {
+    // Drag edit mode ends with its switch: leaving the screen or the section turns this preview's handle off.
+    DisposableEffect(tag) { onDispose { if (CaptionPlaceEdit.tool == tag) CaptionPlaceEdit.tool = null } }
     InsetOptions(Modifier.testTag("$tag-caption-place")) {
         if (anchors) {
             DubOptionLabel(tr(UiText.POSITION))
