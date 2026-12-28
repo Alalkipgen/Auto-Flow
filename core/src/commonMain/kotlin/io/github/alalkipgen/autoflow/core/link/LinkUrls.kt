@@ -6,6 +6,7 @@ enum class LinkSite(val key: String?) {
     YOUTUBE("youtube"),
     FACEBOOK("facebook"),
     TIKTOK("tiktok"),
+    INSTAGRAM("instagram"),
 }
 
 /** A link Link import takes: its site and the `https` link itself. */
@@ -14,8 +15,8 @@ data class LinkTarget(val site: LinkSite, val url: String, val height: Int? = nu
 
 /**
  * Which pasted or shared links Link import takes (docs/specs/link-import.md, Links it takes): one video on YouTube,
- * Facebook or TikTok, or an `https` link to a video file. Anything else — playlists, channels, profiles, other sites —
- * is refused here, before any request.
+ * Facebook, TikTok or Instagram, or an `https` link to a video file. Anything else — playlists, channels,
+ * profiles, other sites — is refused here, before any request.
  */
 object LinkUrls {
     /** The extensions a direct file link may end in. */
@@ -30,6 +31,10 @@ object LinkUrls {
     private val YOUTUBE = setOf("youtube.com", "www.youtube.com", "m.youtube.com")
     private val FACEBOOK = setOf("facebook.com", "www.facebook.com", "m.facebook.com", "web.facebook.com")
     private val TIKTOK = setOf("tiktok.com", "www.tiktok.com", "m.tiktok.com")
+    private val INSTAGRAM = setOf("instagram.com", "www.instagram.com", "m.instagram.com")
+    private val SHORTCODE = Regex("[A-Za-z0-9_-]{8,64}")
+    private val IG_KINDS = setOf("p", "reel", "reels", "tv")
+    private val USER = Regex("[A-Za-z0-9._]{1,30}")
 
     /**
      * The first link in [text] (a share text often wraps it in words) as a [LinkTarget], or null when it is not a
@@ -80,6 +85,10 @@ object LinkUrls {
                 else -> null
             }
             host == "vm.tiktok.com" || host == "vt.tiktok.com" -> LinkSite.TIKTOK.takeIf { seg.size == 1 && CODE.matches(seg[0]) }
+            host in INSTAGRAM -> LinkSite.INSTAGRAM.takeIf {
+                (seg.size == 2 && seg[0] in IG_KINDS && SHORTCODE.matches(seg[1])) ||
+                    (seg.size == 3 && USER.matches(seg[0]) && seg[1] in IG_KINDS && SHORTCODE.matches(seg[2]))
+            }
             else -> null
         }
     }

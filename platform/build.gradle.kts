@@ -47,7 +47,7 @@ kotlin {
             implementation(libs.jna)
             // Voice removal is a render-queue task (`:media` InProcessTask, ffmpeg in and out).
             implementation(project(":media"))
-            // Link import: YFT's YouTube / Facebook / TikTok readers and the YouTube player-script runner (qjs).
+            // Link import: YFT's YouTube / Facebook / TikTok / Instagram readers and the YouTube player-script runner (qjs).
             implementation(libs.yft.core.model)
             implementation(libs.yft.extractor.api)
             implementation(libs.yft.extractor.sites)

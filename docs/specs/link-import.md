@@ -1,7 +1,7 @@
 # Link import
 
 Link import brings a public video into a project from a link instead of a file: YouTube, Facebook,
-TikTok, or a direct video file link. The downloaded file then goes through the normal import, exactly
+TikTok, Instagram, or a direct video file link. The downloaded file then goes through the normal import, exactly
 like a picked file. Why it works this way: [DECISIONS.md](../DECISIONS.md#product-rules) (Link import
 rules, Own or licensed footage, Ship, choice, or delete).
 
@@ -12,6 +12,7 @@ rules, Own or licensed footage, Ship, choice, or delete).
 | YouTube | `youtube.com/watch?v=`, `youtu.be/`, `youtube.com/shorts/`, `m.youtube.com` |
 | Facebook | `facebook.com/…/videos/…`, `facebook.com/reel/…`, `facebook.com/watch?v=`, `facebook.com/share/v/…`, `facebook.com/share/r/…`, `fb.watch/…` |
 | TikTok | `tiktok.com/@user/video/…`, `vm.tiktok.com/…`, `vt.tiktok.com/…`, `tiktok.com/t/…` |
+| Instagram | `instagram.com/p/…`, `instagram.com/reel/…`, `instagram.com/reels/…`, `instagram.com/tv/…`, also after a user name |
 | Direct | an `https` URL whose path ends in `.mp4`, `.mov`, `.m4v`, `.mkv` or `.webm` |
 
 Anything else (playlists, channels, profiles, live streams, other sites) is refused before any request,
@@ -49,9 +50,11 @@ with "This link is not a single video the app can import".
 - With no separate pair, the best progressive file with sound up to 1080p is taken. TikTok names only the
   picture codec of its files with sound, so its whole files are taken as carrying sound; the probe still
   asks for a sound track.
+- Stream lists (HLS or DASH manifests) are never downloaded; only files are.
 - With none of these, it fails with "This video has no file the app can use".
 - The quality chips offer the best file of each height up to 1080p by the same ranking; files with no
-  stated height are offered only when they are the choice itself.
+  stated height are offered only when they are the choice itself. Instagram often states no height to a
+  signed-out visitor, so its quality shows as the file type.
 - VM render asks for the phone video's height first (`LinkTarget.height`); the usual choice when the
   site does not offer it.
 
@@ -114,7 +117,8 @@ Each ends with "Download it another way and import the file":
 "linkSites": {
   "youtube":  { "on": true, "messageMy": "", "messageEn": "" },
   "facebook": { "on": true, "messageMy": "", "messageEn": "" },
-  "tiktok":   { "on": true, "messageMy": "", "messageEn": "" }
+  "tiktok":   { "on": true, "messageMy": "", "messageEn": "" },
+  "instagram": { "on": true, "messageMy": "", "messageEn": "" }
 }
 ```
 
@@ -125,8 +129,9 @@ remote stop for a broken site, not a feature flag.
 ## Gate
 
 `tools/link-gate/links.txt` is fixed before the first measurement: 10 YouTube (Blender Studio, CC BY),
-10 TikTok (NASA), 6 Facebook (NASA; the public ones that could be found signed out) and 5 direct links
-(NASA image library, Blender), all public domain or Creative Commons. `LinkGate` runs the desktop
+10 TikTok (NASA), 6 Facebook (NASA; the public ones that could be found signed out),
+10 Instagram (NASA, ESA) and 5 direct links (NASA image library, Blender), all from official public
+accounts. `LinkGate` runs the desktop
 app's real import for every link:
 
 ```
@@ -148,6 +153,10 @@ connection before a site is stopped.
 Result (2026-12-13, Linux desktop, after one fix round): 31 of 31 passed —
 [perf/link-gate-linux-2026-12-13.md](../perf/link-gate-linux-2026-12-13.md). Windows and Android run the same
 JVM code; their own gate runs are owed before a site is called proven there.
+
+Instagram, VK, Vimeo and X (2026-12-28, Linux desktop, at most one fix round): Instagram 10 of 10 ships;
+VK 7 of 10, Vimeo 0 of 10 and X 0 of 10 do not —
+[perf/link-gate-linux-2026-12-28.md](../perf/link-gate-linux-2026-12-28.md).
 
 ## Checks
 

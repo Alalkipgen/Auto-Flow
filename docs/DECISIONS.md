@@ -21,12 +21,14 @@ A change to a decision is a new line here, in the same pull request as the code.
   prepares, tracks and takes the result back. No browser automation, cookie reuse or private endpoints for
   Flow or any signed-in account. Why: account risk and breakage. (2026-11-10) Link import reads public video
   pages signed out (Link import rules) and never signs in. (2026-12-13)
-- **Link import rules.** A pasted or shared link to a public YouTube, Facebook or TikTok video, or to a
+- **Link import rules.** A pasted or shared link to a public YouTube, Facebook, TikTok or Instagram video, or to a
   video file, is looked up signed out and downloaded into the project like a picked file. Never: sign-in,
   the user's cookies or browser, download services of others, private, paid, age-checked or DRM videos,
   playlists or channels. Cookies a site sets during one lookup stay in memory, go back only to that site's
   hosts and end with the lookup. The extractors come from YFT. Why: users bring their videos from where they
-  keep them, and YFT is the owner's maintained code. (2026-12-13)
+  keep them, and YFT is the owner's maintained code. (2026-12-13) Instagram
+  was added after passing the Link gate; VK, Vimeo and X did not pass and have no code. Stream lists (HLS or DASH)
+  are never downloaded. (2026-12-28)
 - **Ship, choice, or delete.** A built feature ships in its step with no flag; one that fails its gate gets
   one fix round, then its code is removed, and a partial pass ships only the part that passed.
   Settings keeps keys, defaults and storage only. Why: the owner cannot maintain the app often, so
