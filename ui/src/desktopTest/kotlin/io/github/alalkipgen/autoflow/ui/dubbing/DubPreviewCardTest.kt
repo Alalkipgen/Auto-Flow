@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
 import io.github.alalkipgen.autoflow.core.CoreResult
 import io.github.alalkipgen.autoflow.core.dubbing.DubRules
+import io.github.alalkipgen.autoflow.core.model.DubMaskKind
 import io.github.alalkipgen.autoflow.core.model.ArtifactKind
 import io.github.alalkipgen.autoflow.core.model.DubTake
 import io.github.alalkipgen.autoflow.core.model.DubbingTool
@@ -38,6 +40,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 /**
  * The Dubbing preview card on Dub script — scope caption, hint behind ⓘ, one tick per line (too long
@@ -141,6 +144,34 @@ class DubPreviewCardTest {
                 assertEquals("0:20.0 / 1:00.0", time())
             } finally { scope.cancel() }
         }
+    }
+
+    /** Caption drag mode owns the picture: the boxes under it are not picked or dragged, and the big Play is out of the way. */
+    @Test fun captionDragModeTakesThePictureFromTheBoxes() = runDesktopComposeUiTest(width = 360, height = 1400) {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        try {
+            val h = Harness(lines.take(1), scope); h.voices() // approved and voiced, so Style is open
+            check(h.script.approve())
+            setContent { DubbingScreen(h.script, h.f.model, h.f.session, h.f.editor, onBack = {}, player = h.player, export = h.export) }
+            waitForIdle()
+            onNodeWithTag("dub-step-STYLE").performSemanticsAction(SemanticsActions.OnClick); waitForIdle()
+            h.export.toggleBox(DubMaskKind.BOTTOM); h.export.select(null); waitForIdle()
+            val rect = DubMaskKind.BOTTOM.rect
+            fun tapBox() {
+                onNodeWithTag("dub-preview-boxes").performScrollTo().performMouseInput {
+                    click(Offset(width * (rect[0] + rect[2] / 2), height * (rect[1] + rect[3] / 2)))
+                }
+                waitForIdle()
+            }
+            onNodeWithTag("dub-preview-big-play").assertExists()
+            CaptionPlaceEdit.tool = "dub"; waitForIdle()
+            onNodeWithTag("dub-preview-big-play").assertDoesNotExist()
+            tapBox()
+            assertNull(h.export.state.value.box)
+            CaptionPlaceEdit.tool = null; waitForIdle()
+            tapBox()
+            assertEquals(0, h.export.state.value.box)
+        } finally { CaptionPlaceEdit.tool = null; scope.cancel() }
     }
 
     @Test fun aVideoThatCannotPlayShowsTheDarkBoxAndNoControls() = runDesktopComposeUiTest(width = 360, height = 1200) {

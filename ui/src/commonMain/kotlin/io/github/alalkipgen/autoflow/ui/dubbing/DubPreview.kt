@@ -78,7 +78,9 @@ internal fun DubPreview(export: DubExportModel, open: OpenProject?, doc: Subtitl
     val masks = export.masks(open)
     val picked = if (edit) ex.box?.takeIf { ex.dir == open.dir } else null
     var draft by remember(open.dir) { mutableStateOf<Pair<Int, List<Float>>?>(null) }
-    val editing = if (edit && masks.isNotEmpty()) dubBoxEditing(export, masks) { draft = it } else Modifier
+    // In caption drag mode the picture's gestures belong to the caption handle, not the boxes under it.
+    val dragging = CaptionPlaceEdit.tool == "dub"
+    val editing = if (edit && masks.isNotEmpty() && !dragging) dubBoxEditing(export, masks) { draft = it } else Modifier
     // The watermark where the export puts it (over the boxes, under the subtitles).
     val mark = export.watermark(open)
     val markImage = remember(open.dir, mark?.file) {
@@ -115,8 +117,8 @@ internal fun DubPreview(export: DubExportModel, open: OpenProject?, doc: Subtitl
             if (masks.isNotEmpty()) DubBoxes(masks, picked, draft, edit, Modifier.matchParentSize())
             if (mark != null && markImage != null) DubWatermarkImage(mark, markImage, Modifier.matchParentSize())
             BurnedCaption(burned, playhead.positionMs, video.width, video.height, "dub-burned-line",
-                onNudge = if (CaptionPlaceEdit.tool == "dub") export::nudge else null)
-            if (!playhead.playing) Box(Modifier.align(Alignment.Center).testTag("dub-preview-big-play")) { BigPlay(bar.toggle) }
+                onNudge = if (dragging) export::nudge else null)
+            if (!playhead.playing && !dragging) Box(Modifier.align(Alignment.Center).testTag("dub-preview-big-play")) { BigPlay(bar.toggle) }
         }
     }
     val moveTo: (Boolean) -> Unit = { full -> fullscreen = full; playhead.seek(playhead.positionMs) }

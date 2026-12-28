@@ -121,7 +121,9 @@ internal fun SubtitlePreview(path: String, video: SourceVideo, cues: List<Subtit
                 AfText(My.breakSyllables(text), Modifier.padding(8.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.55f))
                     .padding(horizontal = 8.dp, vertical = 2.dp).testTag("$tag-preview-line"), color = Color.White, textAlign = TextAlign.Center)
             }
-            if (!playhead.playing) Box(Modifier.align(Alignment.Center).testTag("$tag-preview-big-play")) { BigPlay(bar.toggle) }
+            // Not in caption drag mode ([onNudge]): the big Play would cover the handle.
+            if (!playhead.playing && (onNudge == null || burned == null))
+                Box(Modifier.align(Alignment.Center).testTag("$tag-preview-big-play")) { BigPlay(bar.toggle) }
         }
     }
     val moveTo: (Boolean) -> Unit = { full -> fullscreen = full; playhead.seek(playhead.positionMs) }

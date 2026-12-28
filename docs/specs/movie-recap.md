@@ -233,7 +233,10 @@ Limits live in `config/tools.json` `smartFit`.
   automatic), so a caption preset keeps it; preview, chunk editor, burn and `.srt` use it. Dragged chunk
   times are kept in `captions.chunkEdits` while the block has as many chunks as before; another count
   (fit, size or text) goes back to automatic timing. Caption Place (Bottom = on the lowest blur box,
-  else the safe bottom; Middle; Top; 1 % nudges; drag) is in the caption style. The same cues are burned in and written to
+  else the safe bottom; Middle; Top; 1 % nudges; drag) is in the caption style. **Drag caption on preview**
+  is a mode of the paused preview, on Style too: a handle sits on the caption (between captions, where the
+  first one goes), the big Play and layer picking give way to it, and it ends when its switch leaves the
+  screen (every tool). The same cues are burned in and written to
   `exports/<name>.srt`. Caption presets and Looks (Mirror, Zoom 10 %, Fill frame, Warm). **Word karaoke**
   (a project switch on the picture card, off by default) lights each syllable as the block's take says it,
   after its lead and at its voice speed, not with a speak-as text ([subtitles.md, Word

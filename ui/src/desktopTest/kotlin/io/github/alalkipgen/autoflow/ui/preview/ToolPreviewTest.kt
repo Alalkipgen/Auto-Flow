@@ -547,6 +547,14 @@ class ToolPreviewTest {
         fun time(text: String) = onNodeWithTag("mv-preview-time").assert(hasText(text, substring = true))
         fun press(tag: String) { onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick); waitForIdle() }
         onNodeWithTag("mv-preview-big-play").assertExists()
+        // Drag edit mode: the big Play gives way to the lyric handle.
+        io.github.alalkipgen.autoflow.ui.dubbing.CaptionPlaceEdit.tool = "mv"
+        try {
+            waitForIdle()
+            onNodeWithTag("mv-preview-big-play").assertDoesNotExist()
+            onNodeWithTag("mv-preview-lyric-move").assertExists()
+        } finally { io.github.alalkipgen.autoflow.ui.dubbing.CaptionPlaceEdit.tool = null }
+        waitForIdle()
         onNode(hasText("#1 · ", substring = true) and hasText("မိုး", substring = true) and hasTestTag("mv-preview-shot")).assertExists()
         press("mv-preview-forward"); time("#1 · ${TimeText.show(5_000)}")
         press("mv-preview-forward"); time("#2 · ${TimeText.show(10_000)}")

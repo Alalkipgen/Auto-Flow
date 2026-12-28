@@ -53,8 +53,8 @@ internal fun BoxScope.BurnedCaption(overlays: List<Overlay>, positionMs: Long, v
     // [all] draws every overlay shown at once (the karaoke's next line, a title card), as the render does.
     if (all) active.forEachIndexed { i, o -> BurnedOverlay(o, videoWidth, videoHeight, if (i == 0) tag else "$tag-$i", onNudge.takeIf { i == 0 }, positionMs = positionMs) }
     else active.lastOrNull()?.let { BurnedOverlay(it, videoWidth, videoHeight, tag, onNudge, positionMs = positionMs) }
-        // Drag edit mode with no caption on screen now: the handle still shows where the next one goes.
-        ?: onNudge?.let { nudge -> overlays.firstOrNull()?.let { BurnedOverlay(it, videoWidth, videoHeight, tag, nudge, ghost = true) } }
+    // Drag edit mode with no caption on screen now: the handle still shows where the captions go.
+    if (active.isEmpty() && onNudge != null) overlays.firstOrNull()?.let { BurnedOverlay(it, videoWidth, videoHeight, tag, onNudge, ghost = true) }
 }
 
 @Composable
