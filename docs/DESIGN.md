@@ -183,7 +183,8 @@ Home → "Exit Auto Flow?" (renders keep going in the background).
   chip, a status chip only for a real job state, ⋮ actions; Removed projects; Open package.
   Desktop: a grid of cards (≥ 240 dp) beside a detail pane.
 - **Jobs:** Running (thumbnail, step, progress, Pause / Resume / Cancel where supported) · Needs you
-  (attention cards: paused = warning, failed = error with the plain reason and Retry) · Finished
+  (attention cards: paused = warning with Resume where it can and Cancel, failed = error with the plain
+  reason and Retry; long-press removes a finished or paused AI job from history) · Finished
   (play, share, save) · empty state. Desktop: list–detail.
 - **Library:** sections Brand Kits · Voices · Pronunciation · Music · Fonts · Presets as glass
   lists, filter chips with counts, one ⓘ next to the title. "Apply" copies an item into the project.

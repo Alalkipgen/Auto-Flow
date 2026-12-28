@@ -93,6 +93,9 @@ enum class AiJobState {
     @SerialName("CANCELLED") CANCELLED;
 
     val finished: Boolean get() = this == DONE || this == FAILED || this == CANCELLED
+
+    /** Jobs history may remove it: a finished run, or a paused one that would otherwise wait in Needs you for good. */
+    val removable: Boolean get() = finished || this == PAUSED
 }
 
 /** ETA in seconds for [job], given remaining items. */

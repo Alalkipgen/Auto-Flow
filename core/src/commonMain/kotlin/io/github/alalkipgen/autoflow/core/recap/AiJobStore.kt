@@ -112,12 +112,12 @@ class AiJobStore(
         update(id) { it.copy(state = AiJobState.CANCELLED) }
     }
 
-    /** Discard the job payload, retaining only an ID tombstone so an old worker can't put it back. */
+    /** Discard a finished or paused job's payload, retaining only an ID tombstone so an old worker can't put it back. */
     fun removeFinished(id: String, project: String): Boolean {
         if (!jobId.matches(id) || !fs.exists(jobsDir)) return false
         return fs.withFolderLock(jobsDir) {
             val job = load(id) ?: return@withFolderLock false
-            if (job.id != id || job.project != project || !job.state.finished) return@withFolderLock false
+            if (job.id != id || job.project != project || !job.state.removable) return@withFolderLock false
             replace(id, REMOVED)
             true
         }

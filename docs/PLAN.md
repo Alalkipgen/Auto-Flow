@@ -85,6 +85,13 @@ all six items shipped; Voice pace was merged on the owner's decision after its f
   removed, the music −9.1 dB over it, the first and last 20 ms at 8 % of the level, narrated clips unchanged
   (`FilmMomentFfmpegTest`).
 
+## Since v1.2.0
+
+On `main`, not yet released (CHANGELOG, Unreleased).
+
+- **Paused jobs** can be cancelled or removed from Jobs, so a paused run no longer keeps the Needs-you
+  badge lit (DESIGN.md › Screens, Jobs).
+
 ## Timing work
 
 Owner decisions (2026-12-10), all taken as recommended. Timeline zero is the source's first video frame,
