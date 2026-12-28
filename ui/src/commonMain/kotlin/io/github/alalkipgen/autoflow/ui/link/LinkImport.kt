@@ -3,6 +3,7 @@ package io.github.alalkipgen.autoflow.ui.link
 import io.github.alalkipgen.autoflow.ai.usage.DubLengthEstimate
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.io.joinPath
+import io.github.alalkipgen.autoflow.core.link.LinkChoice
 import io.github.alalkipgen.autoflow.core.link.LinkFailure
 import io.github.alalkipgen.autoflow.core.link.LinkFetch
 import io.github.alalkipgen.autoflow.core.link.LinkFiles
@@ -47,7 +48,8 @@ class LinkImport(
     /** What a download gives. */
     sealed interface Fetched {
         data class Ok(val path: String) : Fetched
-        data class Failed(val reason: LinkFailure, val detail: String = "") : Fetched
+        /** [needBytes]: the free space a too-big video needs. */
+        data class Failed(val reason: LinkFailure, val detail: String = "", val needBytes: Long? = null) : Fetched
     }
 
     /** [height]: the picture height wanted (VM render), else the best up to 1080p. */
@@ -68,29 +70,38 @@ class LinkImport(
     fun free(): Long? = runCatching { fs.createDirectories(workDir); fs.freeBytes(workDir) }.getOrNull()
 
     /**
-     * Downloads [look]'s choice; [progress] gets the bytes so far and the total (0 when unknown). A signed link that
-     * ran out gets one fresh lookup. Ok holds the finished video's path in [workDir].
+     * Downloads [choice] (by default [look]'s); [progress] gets the bytes so far and the total (0 when unknown). A size
+     * not yet known is read first, and a known size that does not fit is refused. A signed link that ran out gets one
+     * fresh lookup at the same height, and no other quality is taken instead. Ok holds the finished video's path in
+     * [workDir].
      */
-    suspend fun download(look: Look.Found, progress: (Long, Long) -> Unit): Fetched = withContext(Dispatchers.Default) {
+    suspend fun download(
+        look: Look.Found,
+        choice: LinkChoice = look.found.choice,
+        progress: (Long, Long) -> Unit,
+    ): Fetched = withContext(Dispatchers.Default) {
         clearOld()
-        look.found.choice.bytes?.let { b -> free()?.let { f -> if (f < need(b)) return@withContext Fetched.Failed(LinkFailure.NO_SPACE) } }
+        val wanted = if (choice.bytes == null) lookup.sized(choice) else choice
+        wanted.bytes?.let { b ->
+            free()?.let { f -> if (f < need(b)) return@withContext Fetched.Failed(LinkFailure.NO_SPACE, needBytes = need(b)) }
+        }
         val stem = joinPath(workDir, "link-${now()}")
         val made = mutableListOf<String>()
         try {
             var found = look.found
+            var current = wanted
             var refreshed = false
             while (true) {
-                val choice = found.choice
-                val total = choice.bytes ?: 0L
-                val picture = if (choice.offer.sound == null) "$stem.${choice.container}" else "$stem.picture"
-                val sound = choice.offer.sound?.let { "$stem.sound" }
+                val total = current.bytes ?: 0L
+                val picture = if (current.offer.sound == null) "$stem.${current.container}" else "$stem.picture"
+                val sound = current.offer.sound?.let { "$stem.sound" }
                 made += listOfNotNull(picture, sound)
                 var pictureDone = 0L
-                val r1 = files.download(choice.offer.picture, picture) { pictureDone = it; progress(it, total) }
-                val r2 = if (r1 == LinkFetch.Done && sound != null) files.download(choice.offer.sound!!, sound) { progress(pictureDone + it, total) } else r1
+                val r1 = files.download(current.offer.picture, picture) { pictureDone = it; progress(it, total) }
+                val r2 = if (r1 == LinkFetch.Done && sound != null) files.download(current.offer.sound!!, sound) { progress(pictureDone + it, total) } else r1
                 when (r2) {
                     LinkFetch.Done -> {
-                        val out = if (sound == null) picture else "$stem.${choice.container}".also { made += it }
+                        val out = if (sound == null) picture else "$stem.${current.container}".also { made += it }
                         if (sound != null && !merge(picture, sound, out)) return@withContext fail(made, LinkFailure.CHANGED, "merge")
                         if (!checked(out, found.durationMs, needsSound = found.site != LinkSite.DIRECT)) return@withContext fail(made, LinkFailure.CHANGED, "check")
                         made.filter { it != out }.forEach(files::clear)
@@ -102,9 +113,13 @@ class LinkImport(
                         if (refreshed) return@withContext fail(made, LinkFailure.NETWORK, "expired")
                         refreshed = true
                         // A fresh lookup gives new signed links; the parts go on only when they are the same files.
-                        val again = lookup.look(look.target) as? LinkLook.Found ?: return@withContext fail(made, LinkFailure.NETWORK, "expired")
-                        if (again.found.choice.bytes != choice.bytes) made.forEach(files::clear)
+                        val again = lookup.look(look.target.copy(height = current.offer.height)) as? LinkLook.Found
+                            ?: return@withContext fail(made, LinkFailure.NETWORK, "expired")
+                        val next = again.found.choice
+                        if (next.offer.height != current.offer.height) return@withContext fail(made, LinkFailure.CHANGED, "quality")
+                        if (next.bytes != current.bytes) made.forEach(files::clear)
                         found = again.found
+                        current = next
                     }
                     is LinkFetch.Failed -> return@withContext fail(made, r2.reason, r2.detail)
                 }

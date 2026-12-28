@@ -57,6 +57,29 @@ class LinkFormatsTest {
     }
 
     @Test
+    fun oneChoiceForEachHeightUpTo1080pHighestFirst() {
+        val offers = listOf(
+            pair(2160, "vp09.00.50.08", "opus"), pair(1080, "avc1.640028", "mp4a.40.2"), pair(1080, "vp09.00.40.08", "opus"),
+            pair(720, "vp09.00.31.08", "opus"), pair(720, "avc1.4d401f", "mp4a.40.2"), pair(480, "av01.0.04M.08", "opus"),
+            whole(360), whole(null),
+        )
+        val choices = LinkFormats.choices(offers, LinkFormats.choose(offers)!!)
+        assertEquals(listOf<Int?>(1080, 720, 360), choices.map { it.offer.height }, "no 4K, no AV1-only height")
+        assertEquals(listOf("avc1.640028", "avc1.4d401f", null), choices.map { it.offer.videoCodec })
+        assertEquals(listOf("mp4", "mp4", "mp4"), choices.map { it.container })
+    }
+
+    @Test
+    fun theDefaultStaysAmongTheChoicesAtItsHeight() {
+        val offers = listOf(pair(1080, "avc1.640028", "mp4a.40.2"), pair(720, "avc1.4d401f", "mp4a.40.2"))
+        val wanted = LinkFormats.choose(offers, height = 720)!!
+        assertEquals(listOf<Int?>(1080, 720), LinkFormats.choices(offers, wanted).map { it.offer.height })
+        assertEquals(wanted, LinkFormats.choices(offers, wanted)[1])
+        val unsized = LinkFormats.choose(listOf(whole(null, ext = "webm")))!!
+        assertEquals(listOf(unsized), LinkFormats.choices(listOf(unsized.offer, whole(480)), unsized))
+    }
+
+    @Test
     fun anUnknownSizeIsNull() {
         val o = LinkOffer(LinkFile("https://v"), 1080, "avc1.640028", LinkFile("https://a", bytes = 10), "mp4a.40.2")
         assertNull(LinkChoice(o, "mp4").bytes)

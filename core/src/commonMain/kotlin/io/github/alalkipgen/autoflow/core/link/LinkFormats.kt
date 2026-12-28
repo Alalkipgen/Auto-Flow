@@ -29,8 +29,18 @@ data class LinkChoice(val offer: LinkOffer, val container: String) {
     val bytes: Long? get() = offer.picture.bytes?.let { p -> if (offer.sound == null) p else offer.sound.bytes?.let { p + it } }
 }
 
-/** What a lookup found: the site, the title and length it states, and the offer chosen (docs/specs/link-import.md). */
-data class LinkFound(val site: LinkSite, val title: String?, val durationMs: Long?, val choice: LinkChoice)
+/**
+ * What a lookup found: the site, the title and length it states, the offer chosen by default, and in [choices] the
+ * best offer of each offered height up to 1080p, highest first, for the user to pick from (docs/specs/link-import.md).
+ * Only [choice] has its unknown sizes read at lookup.
+ */
+data class LinkFound(
+    val site: LinkSite,
+    val title: String?,
+    val durationMs: Long?,
+    val choice: LinkChoice,
+    val choices: List<LinkChoice> = listOf(choice),
+)
 
 /** Why a link cannot be imported; every one ends with "Download it another way and import the file". */
 enum class LinkFailure {
@@ -101,6 +111,17 @@ object LinkFormats {
                 .thenByDescending { it.bitrate ?: 0 },
         ).firstOrNull()?.let { LinkChoice(it, it.ext.lowercase()) }
     }
+
+    /**
+     * The qualities to pick from: the best offer of each height up to 1080p (as [choose] ranks them), highest first.
+     * [chosen] stands for its own height; with no height on it, it is the only one.
+     */
+    fun choices(offers: List<LinkOffer>, chosen: LinkChoice): List<LinkChoice> {
+        val picked = chosen.offer.height ?: return listOf(chosen)
+        val others = offers.mapNotNull { it.height }.filter { it in 1..MAX_HEIGHT && it != picked }.distinct()
+            .mapNotNull { h -> choose(offers.filter { it.height == h }) }
+        return (others + chosen).sortedByDescending { it.offer.height }
+    }
 }
 
 /** One site's `linkSites` entry in `config/models.json`: off stops Link import for it with its message. */
@@ -117,6 +138,9 @@ sealed interface LinkLook {
 /** Looks a [LinkTarget] up on its own site, signed out (`:platform` `SiteLinkLookup`). */
 fun interface LinkLookup {
     suspend fun look(target: LinkTarget): LinkLook
+
+    /** [choice] with its unknown sizes read from their hosts; a size a host does not state stays unknown. */
+    suspend fun sized(choice: LinkChoice): LinkChoice = choice
 }
 
 /** What a [LinkFiles] download answers. */

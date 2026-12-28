@@ -95,6 +95,8 @@ On `main`, not yet released (CHANGELOG, Unreleased).
   and Dubbing's hide boxes give way to its handle (specs/movie-recap.md, Captions; specs/dubbing.md).
 - **Gemini only**: the second cloud AI service is gone; saved choices move to Gemini and its saved key
   is deleted. Manual AI is unchanged (ARCHITECTURE.md › AI).
+- **Link import quality**: chips pick any offered height up to 1080p; the default stays selected, and an
+  expired link never turns into another quality (specs/link-import.md, Flow).
 
 ## Timing work
 

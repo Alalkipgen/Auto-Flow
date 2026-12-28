@@ -28,11 +28,14 @@ with "This link is not a single video the app can import".
 ## Flow
 
 1. The user pastes the link and ticks "This is a video I own or may use".
-2. The app looks it up signed out and shows what it found: title, length, quality and size, for
-   example "1080p · 850 MB · Download?".
-3. The disk check runs: the stated bytes × 2 (the parts and the merged file) plus 0.5 GB
-   (`DubLengthEstimate.DISK_MARGIN_BYTES`). A refusal shows both sizes in GB, like `MovieDisk`.
-4. **Download** fetches the parts, merges them with a stream copy, probes the result, then runs the
+2. The app looks it up signed out and shows what it found: title, quality and size, for example
+   "1080p · 850 MB · Download?". When the site offers more than one height, a row of quality chips
+   picks another (Format choice); the default is picked. Only the default's size is read at lookup: a
+   chip whose size the site does not state shows "size not known", and **Download** stays on.
+3. The disk check needs the stated bytes × 2 (the parts and the merged file) plus 0.5 GB
+   (`DubLengthEstimate.DISK_MARGIN_BYTES`). It runs when **Download** starts, after reading a size not yet
+   known; with only one quality it also runs right after the lookup. A refusal says how much space is needed.
+4. **Download** fetches the picked quality's parts, merges them with a stream copy, probes the result, then runs the
    normal import into the project. The parts are deleted. The project keeps the link
    (`SourceVideo.link`, from `<file>.link` next to the download), so VM render can fetch it again.
 5. Cancelling or any failure deletes every temporary file.
@@ -47,6 +50,8 @@ with "This link is not a single video the app can import".
   picture codec of its files with sound, so its whole files are taken as carrying sound; the probe still
   asks for a sound track.
 - With none of these, it fails with "This video has no file the app can use".
+- The quality chips offer the best file of each height up to 1080p by the same ranking; files with no
+  stated height are offered only when they are the choice itself.
 - VM render asks for the phone video's height first (`LinkTarget.height`); the usual choice when the
   site does not offer it.
 
@@ -55,7 +60,8 @@ with "This link is not a single video the app can import".
 - Every request asks for a range of at most 10 MiB (YouTube's media hosts need it; the same rule
   applies everywhere).
 - A part resumes from its saved bytes; each request retries 3 times with backoff; an expired signed
-  link gets one fresh lookup.
+  link gets one fresh lookup at the picked height; when the site no longer offers it, the download
+  fails instead of taking another quality.
 - The merge is checked by a probe: the duration within ±1 s of the stated length when the site states
   one, and a sound track.
 
