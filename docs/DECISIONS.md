@@ -204,7 +204,8 @@ A change to a decision is a new line here, in the same pull request as the code.
 - **Smart Fit.** A take longer than its block offers, in order: cut long pauses, speed the voice,
   slow the picture, shorten the text (✨ Shorten, with approval). Limits from the Voice Bench: no voice
   speed-up, picture down to 0.8×. ✨ Shorten aims below the longest take a fit can still hold, from the
-  measured take, and changes nothing until the owner applies a block. (2026-11-13, 2026-11-30, 2026-12-13)
+  measured take, and changes nothing until the owner applies a block. Dubbing voices stay at 1.0 too.
+  (2026-11-13, 2026-11-30, 2026-12-13, 2026-12-28)
 - **Plot from Wikipedia.** The Story summary can take a film's plot from English Wikipedia, searched and picked
   by the owner (never automatic), as editable text with "Source: Wikipedia (CC BY-SA 4.0)" and the link; two
   signed-out API GETs with the app's User-Agent, no other site. The gate passed 20/20 and 20/20 on its first run
@@ -221,8 +222,9 @@ A change to a decision is a new line here, in the same pull request as the code.
   Story for approval. (2026-11-13)
 - **Watch the video.** Opt-in, off by default, with its cost card first. A small proxy (≤ 360p, mono)
   is uploaded once to the Gemini File API in resumable chunks and watched in 55 s windows at 0.5 fps by
-  default (1 fps the other choice). Why: 0.5 fps kept the story at about half the tokens.
-  (2026-12-01, 2026-12-02)
+  default (1 fps the other choice). Why: 0.5 fps kept the story at about half the tokens. The 1 s shortest
+  beat, the ±1 s cue cover and the 50 % duplicate overlap stay as for 1 fps. (2026-12-01, 2026-12-02,
+  2026-12-28)
 - **Beat ledger.** The beats are an artifact behind an approval gate; every edit is a new ledger that
   needs approval again. The script is one outline request over the approved beats, then Write
   script's parts. (2026-12-01)
@@ -302,7 +304,8 @@ A change to a decision is a new line here, in the same pull request as the code.
   at their own pace (20 requests a minute). Unofficial: if it refuses, the job says so. Why: the owner
   has no Azure key. (2026-11-20, 2026-11-21)
 - **Audio formats.** Exports are m4a and wav; an `.m4a` is always a sound file. No mp3 without an
-  ffmpeg build change. (2026-11-20, 2026-11-30)
+  ffmpeg build change; mp3 export is not planned (libmp3lame, its licence and a new build).
+  (2026-11-20, 2026-11-30, 2026-12-28)
 - **Speech (RNNoise).** Clean up sound's speech noise reduction is ffmpeg's `arnndn` with RNNoise's
   original model, shown only where it can run. (2026-12-01, 2026-12-03)
 - **Elder voice.** An ffmpeg chain on an Edge take (pitch, tempo, warmth, limiter), judged by read
@@ -359,13 +362,15 @@ A change to a decision is a new line here, in the same pull request as the code.
 - **Burmese text in the UI.** No fixed text heights, line height at least 1.5×, the fonts' own line
   height kept. (2026-11-21)
 - **Lexicon.** Whole-word matching for every entry; "Also inside words" per entry. (2026-11-30)
-- **Numbers as words.** Off by default. Why: the numbers gate failed. (2026-11-30)
+- **Numbers as words.** Off by default, for new projects too. Why: the numbers gate failed.
+  (2026-11-30, 2026-12-28)
 - **Burmese lint and Fix flagged lines.** Lint warns and changes nothing; ✨ Fix flagged lines is one
   approved request whose suggestions are applied line by line. (2026-11-30)
 - **AudioCheck.** One ffmpeg measuring pass and plain rules from one config file; shown as ✓ / ⚠ n.
   (2026-11-30)
 - **Read back.** Takes are transcribed many to a request and compared on Burmese syllables; Read back
-  all stays on. The smaller pick of takes failed its gate and was deleted. (2026-11-30, 2026-12-04)
+  all stays on. The smaller pick of takes failed its gate and was deleted. The 10 % / 25 % CER thresholds
+  are kept for every voice. (2026-11-30, 2026-12-04, 2026-12-28)
 - **Quality pre-flight.** Lint, numbers, AudioCheck and read back appear as export warnings with their
   lines. (2026-11-30)
 
@@ -385,6 +390,12 @@ A change to a decision is a new line here, in the same pull request as the code.
   dependency. (2026-11-21)
 - **Mockups set structure, not pixels.** Repo tokens win over mockup values. (2026-11-21)
 - **Library layout.** The Library keeps one centred column on wide screens. (2026-11-22)
+- **Closing during a render asks.** The computer app asks "Stop the render and close?" while a render runs
+  or waits; otherwise it closes at once. (2026-12-28)
+- **First tap on a background Image.** With no picture yet it opens the picker; cancelling keeps the
+  background as it was. (2026-12-28)
+- **No Music Video shot shortcuts.** Copy prompt and approve stay buttons; `Ctrl+C` / `A` shortcuts are not
+  built. (2026-12-28)
 
 ## Jobs and rendering
 
@@ -399,12 +410,14 @@ A change to a decision is a new line here, in the same pull request as the code.
   app in the background or the screen off; it ends when the run waits on the user, stops or ends. A run cut
   off mid-step goes on from that step when its project is opened. Gate: an API 31 emulator with the screen
   off finishes five steps in a row (`android-emulator`). (2026-12-11)
+- **Expedited AI jobs.** Android AI jobs are asked for as expedited work (over quota: ordinary work), so a
+  queued job waits less; a refused foreground start still pauses with Resume. (2026-12-28)
 
 - **Config only VM work.** A Linux VM runs only heavy, unattended stages the app already has (transcribe,
   speak, render) from Config only packages; the phone stays where the owner translates, reviews and
   approves ([specs/vm-work.md](specs/vm-work.md)). Two-trip dub is the default; One-trip dub waits for
-  On-device translate. The VM is x64 Linux (the `.deb`), with 8 GB of memory when it runs My voice. The
-  owner copies his My voice clip to the VM himself; a package never carries it. "Approve without review"
+  On-device translate (gate deferred, not run, 2026-12-28). The VM is x64 Linux (the `.deb`), with 8 GB of
+  memory when it runs My voice. The owner copies his My voice clip to the VM himself; a package never carries it. "Approve without review"
   exists only in One-trip dub, off by default and chosen per package. No "No Block" mode: `TOO_LONG` and
   the unsaved lock are never bypassed. The VM renders whenever it can download the video (the recorded
   link, a pasted link or the owner's file); otherwise the phone renders. (2026-12-14)
@@ -442,6 +455,8 @@ A change to a decision is a new line here, in the same pull request as the code.
   plus padding or outline) and keeps it inside the frame; the `.ass` (`\an5\pos`) and every preview use it. The box
   is one ASS drawing under the block, not libass's box per line. Why: the preview's one box and libass's per-line boxes
   (664 / 159 px) never matched, and only the centre was clamped. (2026-12-07)
+- **Late suggested lyric times are kept.** A suggested lyric start past the song's end is not clamped, as
+  that would change saved timings; only the storyboard split guards against it. (2026-12-28)
 - **No bundled fallback fonts on Android; the phone's own are used.** The `.ass` draws characters Noto Sans Myanmar
   lacks in Pyidaungsu (`\fn` runs), installed beside the caption font. A character neither has (♪, Chinese, Japanese,
   emoji) is drawn from the first font that has it — Settings, built in, then the phone's `/system/fonts` — copied into
@@ -456,7 +471,8 @@ A change to a decision is a new line here, in the same pull request as the code.
 - **Release build.** The APK is the release build (not debuggable, no R8 shrinking), signed with the stable
   key so it installs over earlier builds; CI checks the certificate. (2026-12-04)
 - **Packages.** Android APK, Windows EXE (per-user, unsigned for v1.0.0) and a Linux `.deb`, each
-  with a `.sha256`; the release job runs only after the owner's go. (2026-11-16, 2026-12-04)
+  with a `.sha256`; the release job runs only after the owner's go. A free open-source certificate for
+  Windows (SignPath Foundation) is release backlog. (2026-11-16, 2026-12-04, 2026-12-28)
 - **Release notes and licences.** `.github/release-notes.md` is the release body;
   `docs/THIRD-PARTY.md` ships inside both apps. Desktop packages are GPL-3.0 because of VLCJ.
   (2026-12-04)

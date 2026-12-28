@@ -223,8 +223,9 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
 
 - **Render queue.** Renders and media tasks (voice removal, Save clip, m4a) run one at a time with
   progress and Cancel; on Android as WorkManager foreground work (`RenderWorker`). Closing the
-  computer app stops its render (the unfinished file is removed) and its AI jobs, which go on at the
-  next start. `RenderJobs` marks a render that began (`.started`); when WorkManager stops the worker
+  computer app while a render runs or waits asks "Stop the render and close?" first (`CloseGuard`); closing
+  stops the render (the unfinished file is removed) and the AI jobs, which go on at the next start.
+  `RenderJobs` marks a render that began (`.started`); when WorkManager stops the worker
   (battery saver, the user) its stop reason is kept (`.stopped`, `RenderStops`) and the rerun
   WorkManager starts ends at once with it. A stop at Android 15's 6 hours in 24 pauses it instead
   (`.paused`): a notification says "Paused by Android's 6-hour background limit", and the rerun asks
@@ -240,7 +241,8 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
   a step that has started keeps running. The computer never waits.
 - **AI jobs.** Long AI work is an `AiJob` (Speak all, Transcribe, Write script, Watch, Find speakers,
   Read burned-in subtitles, Translate, Quick runs …) stored in the project or app folder, run by
-  `DesktopAiJobRunner` or Android's `AiWorker`, paced by `RpmPacer`. A job resumes with its remaining
+  `DesktopAiJobRunner` or Android's `AiWorker` (expedited work; before Android 12 it runs as a foreground
+  service from the start), paced by `RpmPacer`. A job resumes with its remaining
   items; finished items are kept and never sent again. When Android will not start a queued job in the
   background, or stops one at its 6-hour background limit, `AiWorker` pauses it with the reason (and a
   notification for the limit); it continues by itself when the app opens (`ContinueOnOpen`), or with Resume.

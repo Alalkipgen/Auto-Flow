@@ -102,6 +102,22 @@ class InProcessRenderQueueTest {
     }
 
     @Test
+    fun busyWhileARenderIsQueuedOrRunning() = runTest {
+        val q = InProcessRenderQueue(fs, MediaTools(settings, Locator("/bin/ffmpeg"), runner), backgroundScope)
+        assertFalse(q.busy, "nothing to stop: the window closes at once")
+        gate = CompletableDeferred()
+        val first = q.enqueue(job("preview"))
+        q.enqueue(job("export"))
+        assertTrue(q.busy)
+        runCurrent()
+        assertTrue(q.busy)
+        gate!!.complete(Unit)
+        runCurrent()
+        assertIs<RenderState.Done>(q.observe(first).first())
+        assertFalse(q.busy)
+    }
+
+    @Test
     fun cancelSkipsAQueuedJobAndStopsARunningOne() = runTest {
         val q = InProcessRenderQueue(fs, MediaTools(settings, Locator("/bin/ffmpeg"), runner), backgroundScope)
         gate = CompletableDeferred()

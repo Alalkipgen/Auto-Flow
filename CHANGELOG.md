@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Closing during a render** (Windows and Linux): closing the window while a video renders, or waits to render, now asks **Stop the render and close?**; with nothing rendering it closes at once.
+- **Background picture**: the first tap on **Image** opens the picture picker; cancelling it keeps the background as it was.
+- **AI jobs on Android**: Android is asked to start them as expedited work, so a queued job waits less; one it refuses still pauses with Resume.
 - **Android storage**: fonts and model config files added in Settings are now copied into the app, and old file picker copies are deleted when the app starts, so the cache no longer grows without limit.
 - **Zawgyi subtitles**: when an imported `.srt` or subtitle track looks like Zawgyi, **Convert to Unicode** under the warning converts every line into a new version (English and Burmese); nothing is converted until you tap it.
 - **Package sound checks**: tests now hold the package's sound file to the video's speech and pause timing for MPEG-TS and variable frame rate videos too.

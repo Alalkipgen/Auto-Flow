@@ -48,8 +48,7 @@ class AiWorker(context: Context, params: WorkerParameters) : CoroutineWorker(con
     override suspend fun doWork(): Result {
         // Success, as for a missing or damaged job: a failure would also fail every job queued after it in the chain.
         val jobId = inputData.getString(KEY_JOB_ID) ?: return Result.success().also { android.util.Log.w("AiWorker", "no job id") }
-        val jobsDir = File(applicationContext.filesDir, "autoflow/ai-jobs").absolutePath
-        val store = AiJobStore(JvmFs(), jobsDir)
+        val store = jobStore()
         val job = when (val r = store.read(jobId)) {
             AiJobStore.Read.Missing, AiJobStore.Read.Removed -> return Result.success()
             is AiJobStore.Read.Damaged -> {
@@ -94,11 +93,22 @@ class AiWorker(context: Context, params: WorkerParameters) : CoroutineWorker(con
         return Result.success()
     }
 
+    /**
+     * Before Android 12 an expedited job runs as a foreground service: WorkManager asks for this notification before
+     * [doWork], which then updates it as usual.
+     */
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        val job = inputData.getString(KEY_JOB_ID)?.let { jobStore().load(it) }
+        return buildForeground(job?.let(::labelFor) ?: AndroidLanguage.text(UiText.CHANNEL_AI_JOBS), AndroidLanguage.text(UiText.NOTIFY_STARTING))
+    }
+
+    private fun jobStore() = AiJobStore(JvmFs(), File(applicationContext.filesDir, "autoflow/ai-jobs").absolutePath)
+
     /** The job's name as the Jobs screen shows it, in the language chosen now. */
     private fun labelFor(job: AiJob): String = aiKindLabel(job.kind, AndroidLanguage.current())
 
     /** Tapping the notification opens the app, from the first one and from every update. */
-    private fun tap(): PendingIntent = PendingIntent.getActivity(
+    private fun tap(): PendingIntent? = PendingIntent.getActivity(
         applicationContext, 0,
         Intent(applicationContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
@@ -106,13 +116,13 @@ class AiWorker(context: Context, params: WorkerParameters) : CoroutineWorker(con
 
     private fun buildForeground(title: String, text: String): ForegroundInfo {
         ensureChannel()
-        val n = Notification.Builder(applicationContext, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setOngoing(true)
-            .setContentIntent(tap())
-            .build()
+        val n = finish(Notification.Builder(applicationContext, CHANNEL_ID).apply {
+            setSmallIcon(android.R.drawable.ic_media_play)
+            setContentTitle(title)
+            setContentText(text)
+            setOngoing(true)
+            setContentIntent(tap())
+        })
         return if (Build.VERSION.SDK_INT >= 29)
             ForegroundInfo(ID_NOTIFICATION, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         else
@@ -168,6 +178,9 @@ class AiWorker(context: Context, params: WorkerParameters) : CoroutineWorker(con
             if (it.state == AiJobState.CANCELLED || it.state == AiJobState.DONE) it
             else it.copy(state = AiJobState.PAUSED, error = AiJobExecutor.FGS_LIMIT)
         }?.takeIf { it.state == AiJobState.PAUSED }
+
+        /** [Notification.Builder.build]; a unit test replaces it, as the Android stubs build nothing. */
+        internal var finish: (Notification.Builder) -> Notification = { it.build() }
 
         const val KEY_JOB_ID = "job_id"
         const val CHAIN_NAME = "ai"
