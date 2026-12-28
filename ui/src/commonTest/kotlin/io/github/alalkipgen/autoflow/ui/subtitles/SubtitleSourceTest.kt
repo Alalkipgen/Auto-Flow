@@ -109,6 +109,23 @@ class SubtitleSourceTest {
     }
 
     @Test
+    fun convertToUnicodeSavesANewVersionAndClearsTheWarning() = runTest {
+        pickSrt("1\n00:00:01,000 --> 00:00:02,000\n\u1031\u107E\u1000\u102C\u1004\u1039\n\n2\n00:00:03,000 --> 00:00:04,000\nOK.\n".encodeToByteArray())
+        val m = model(this)
+        m.importSrt()!!.join()
+        val zawgyi = currentId()!!
+        m.convertZawgyi()!!.join()
+        val unicode = currentId()!!
+        assertEquals(listOf("ကြောင်", "OK."), doc(unicode).cues.map { it.text })
+        assertEquals(zawgyi, doc(unicode).derivedFrom) // the Zawgyi version stays
+        assertNull(m.state.value.warning)
+        assertEquals(UiNotice(UiText.SUB_ZAWGYI_CONVERTED, "n" to 1), m.state.value.notice)
+
+        m.convertZawgyi()!!.join() // nothing left to convert: no new version
+        assertEquals(unicode, currentId())
+    }
+
+    @Test
     fun aTextTrackIsExtractedAndAPictureTrackOnlyExplains() = runTest {
         val m = model(this)
         assertNull(m.useTrack(tracks[1]))

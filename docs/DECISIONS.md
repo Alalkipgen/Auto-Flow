@@ -288,7 +288,10 @@ A change to a decision is a new line here, in the same pull request as the code.
 - **Burned subtitles fit the frame.** One or two lines and short or long lines, by default from the
   frame. (2026-11-21)
 - **Export.** Burmese text by default, Original offered. A Zawgyi `.srt` is detected and warned about,
-  not converted. (2026-11-20)
+  not converted on import. (2026-11-20)
+- **Zawgyi converted only on request.** The warning's **Convert to Unicode** runs the Rabbit converter's
+  rules (WTFPL) into a new version; the Zawgyi version stays. Why: the file must not change silently, and
+  importing it again should not be needed. (2026-12-28)
 
 ## Voice & Audio and voices
 

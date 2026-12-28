@@ -32,6 +32,7 @@ each file listed here. Versions are the pinned ones (`gradle/libs.versions.toml`
 | YFT libraries (`core-model`, `extractor-api`, `extractor-sites`, `youtube-solver`) | `lib-1` | MIT | all — link import (`licenses/LINK-IMPORT.txt`) |
 | yt-dlp ejs solver scripts (inside `youtube-solver`), with meriyah and astring bundled | 0.9.0 / 7.4.2 / 1.9.0 | Unlicense / ISC / MIT | all — YouTube links (`licenses/LINK-IMPORT.txt`) |
 | quickjs-ng `qjs` (static Linux builds; Windows build) | 0.18.0 | MIT | Android (`libqjs.so` in the APK), Windows and Linux (fetched on the first YouTube link from `models-1`) (`licenses/LINK-IMPORT.txt`) |
+| Rabbit Converter `zg2uni` rules (Zawgyi → Unicode), ported to Kotlin | commit `081d464` | WTFPL-2.0 | all |
 | RNNoise model `rnnoise-std.rnnn` | original | BSD-3-Clause | all (`config/denoise/LICENSE-rnnoise.txt`) |
 | Nara Mini v1 frontend (Burmese letter-to-sound rules, mined rules, exceptions lexicon, number reading, names), ported to Kotlin | revision `3bb67349` | Apache-2.0 | all (`licenses/NARA-MINI.txt`); its parity test uses FLEURS Burmese transcripts (CC-BY-4.0, Google), tests only |
 

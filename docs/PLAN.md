@@ -101,6 +101,8 @@ On `main`, not yet released (CHANGELOG, Unreleased).
   7/10 after one fix round; Vimeo 0/10; X 0/10. Only Instagram has code (specs/link-import.md, Gate).
 - **Android picker cache**: fonts and model configs added in Settings are copied into app storage, and
   old picker copies are deleted at app start (ARCHITECTURE.md › Storage, sync and security).
+- **Zawgyi to Unicode**: the Zawgyi warning on an imported subtitle converts it in one tap
+  (specs/subtitles.md, Source).
 
 ## Timing work
 
@@ -208,8 +210,6 @@ Each has a default in force until the owner decides.
 - **Read-back thresholds.** 10 % / 25 % CER until the bench calibrates them per voice.
 - **Numbers as words for new projects.** Off until the numbers gate passes.
 - **mp3 export.** No; it needs an ffmpeg build with libmp3lame, a licence text and the owner's yes.
-- **Zawgyi `.srt`.** Detected and warned about; converting needs a conversion table and the owner's
-  yes.
 - **Background image with no picture.** Open the picture picker on the first tap instead? Default:
   no; the preview shows black bars.
 - **Expedited AI jobs on Android.** Ask Android to start AI jobs as expedited work, which allows more
