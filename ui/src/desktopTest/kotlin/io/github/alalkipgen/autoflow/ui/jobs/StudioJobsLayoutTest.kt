@@ -282,9 +282,9 @@ class StudioJobsWorkflowTest {
                     onNodeWithTag("job-resume-script-cancel").assertDoesNotExist()
                     onNodeWithTag("job-cancel-script-cancel").performScrollTo()
                     click("job-cancel-script-cancel")
-                    waitUntil(timeoutMillis = 5_000) { store.load("script-cancel")?.state == AiJobState.CANCELLED }
-                    waitForIdle()
-                    onNodeWithTag("job-cancel-script-cancel").assertDoesNotExist()
+                    // The store is written before the runner publishes, so wait for the screen to drop the button.
+                    waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("job-cancel-script-cancel").fetchSemanticsNodes().isEmpty() }
+                    assertEquals(AiJobState.CANCELLED, store.load("script-cancel")?.state)
                     needsYou(1)
                     onNodeWithTag("jobs-group-FINISHED").assertExists()
 
@@ -292,9 +292,7 @@ class StudioJobsWorkflowTest {
                         .performTouchInput { longClick(topCenter + androidx.compose.ui.geometry.Offset(0f, 20f)) }
                     click("job-card-script-remove-remove-menu")
                     click("job-card-script-remove-remove-confirm")
-                    waitUntil(timeoutMillis = 5_000) { runner.history.value.none { it.id == "script-remove" } }
-                    waitForIdle()
-                    onNodeWithTag("job-card-script-remove").assertDoesNotExist()
+                    waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("job-card-script-remove").fetchSemanticsNodes().isEmpty() }
                     onNodeWithTag("jobs-badge", useUnmergedTree = true).assertDoesNotExist()
                     assertEquals("{\"removed\":true}", File(path, "script-remove.json").readText())
                     runBlocking { runner.recordForeground(removeMe); runner.enqueue(removeMe) }
