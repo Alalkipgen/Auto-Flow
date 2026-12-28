@@ -2,7 +2,6 @@ package io.github.alalkipgen.autoflow.ai.gemini
 
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
-import io.github.alalkipgen.autoflow.ai.chatbox.ChatCompletionsWire
 import io.github.alalkipgen.autoflow.ai.config.WatchModels
 import io.github.alalkipgen.autoflow.ai.files.FileState
 import io.github.alalkipgen.autoflow.ai.files.FileUploader
@@ -29,7 +28,6 @@ import io.ktor.http.headersOf
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -251,9 +249,6 @@ class GeminiFilesTest {
         assertTrue("videoMetadata" !in GeminiWire.request(listOf(WirePart.FileRef("video/mp4", "u")), schema, null, null)
             .getValue("contents").jsonArray[0].jsonObject.getValue("parts").jsonArray[0].jsonObject)
         assertTrue(GeminiJsonWire(HttpClient(MockEngine) { engine { addHandler { error("none") } } }).readsFiles)
-        val chat = ChatCompletionsWire(HttpClient(MockEngine) { engine { addHandler { error("none") } } }, "https://chat")
-        assertTrue(!chat.readsFiles)
-        assertFailsWith<IllegalArgumentException> { chat.partsBody(parts, schema, null, null) }
         assertEquals("0s", GeminiWire.offset(0))
         assertEquals("1.005s", GeminiWire.offset(1_005))
     }

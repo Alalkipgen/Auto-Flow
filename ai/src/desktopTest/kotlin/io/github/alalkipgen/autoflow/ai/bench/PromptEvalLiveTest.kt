@@ -2,6 +2,8 @@ package io.github.alalkipgen.autoflow.ai.bench
 
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.config.ModelConfig
+import io.github.alalkipgen.autoflow.ai.config.WatchThinking
+import io.github.alalkipgen.autoflow.ai.gemini.GeminiTextProvider
 import io.github.alalkipgen.autoflow.ai.prompts.PromptsV2
 import io.github.alalkipgen.autoflow.core.config.LintConfig
 import io.github.alalkipgen.autoflow.core.recap.RpmPacer
@@ -21,9 +23,7 @@ import kotlinx.coroutines.runBlocking
  * The model eval (the model gate; criteria in `docs/perf/model-prompt-eval.md`; the prompt gate was decided by its run of
  * 2026-12-02). Real requests: skipped unless `-PliveAi=true` and `GEMINI_API_KEY` is set. The five eval
  * transcripts get Recap script, Dubbing and Subtitles translation with the prompt set on [MAIN] and on [LITE], three runs, each model pinned and asked the thinking of
- * `watch.thinking` (minimal); when the Gemini key hits its usage limit the rest goes through Chatbox AI
- * (CHATBOX_API_KEY, [UsageLimitFallback]). The report and every output go to `ai/build/prompt-eval/`. Tokens are
- * counted against AUTOFLOW_BENCH_MAX_TOKENS (default 250 000, spec cap 300 000).
+ * `watch.thinking` (minimal). The report and every output go to `ai/build/prompt-eval/`. Tokens are counted against AUTOFLOW_BENCH_MAX_TOKENS (default 250 000, spec cap 300 000).
  */
 class PromptEvalLiveTest {
     @Test
@@ -40,9 +40,9 @@ class PromptEvalLiveTest {
         val cap = System.getenv("AUTOFLOW_BENCH_MAX_TOKENS")?.toLongOrNull()?.coerceAtMost(300_000) ?: 250_000
         val http = HttpClient(CIO) { engine { requestTimeout = 0 }; install(HttpTimeout) { requestTimeoutMillis = 180_000 } }
         val budget = TokenBudget(cap, RpmPacer(System.getenv("AUTOFLOW_BENCH_RPM")?.toIntOrNull() ?: 6))
-        val chatboxKey = System.getenv("CHATBOX_API_KEY")
-        val texts = runBlocking(Dispatchers.IO) {
-            listOf(MAIN, LITE).associateWith { m -> UsageLimitFallback.of(http, config, key, chatboxKey, m, config.watch.thinking[m]) }
+        val texts = listOf(MAIN, LITE).associateWith { m ->
+            val level = WatchThinking.parse(config.watch.thinking[m])
+            GeminiTextProvider(http, { key }, listOf(m), thinking = { level })
         }
         val capped = texts.mapValues { CappedText(it.value, budget) }
         val arms = listOf(MAIN, LITE).map { EvalArm(it) }
@@ -55,7 +55,6 @@ class PromptEvalLiveTest {
             "Gemini tokens (upper estimate where the answer gave no usage): ${budget.spent} of the $cap cap; ${budget.cached} of them read from the implicit cache. " +
                 "By model: " + budget.byModel.entries.joinToString { "${it.key} ${it.value}" } + ".",
             "Thinking asked: " + listOf(MAIN, LITE).joinToString { "$it ${config.watch.thinking[it] ?: "none"}" } + ".",
-            "Chatbox fallback: " + if (chatboxKey.isNullOrBlank()) "no CHATBOX_API_KEY." else texts.entries.joinToString { "${it.key} ${if (it.value.switched) "switched to Chatbox" else "not needed"}" } + ".",
             "Lint: `config/lint.json`; Recap counts L9 (reported speech); Subtitles count only the on-screen rules (L2, L3, L8, L10), as the app shows them.",
             "Names and numbers: a Recap script must keep each name and number of its scenes somewhere; a translated line those of its own line.",
         )

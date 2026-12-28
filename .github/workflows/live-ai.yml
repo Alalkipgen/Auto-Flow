@@ -44,8 +44,6 @@ jobs:
     env:
       KEY_PRIMARY: ${{ secrets.GEMINI_API_KEY }}
       KEY_SECOND: ${{ secrets.GEMINI_API_KEY_2 }}
-      # Owner (2026-12-02): when the Gemini key hits its usage limit, a bench goes on through Chatbox AI's Gemini model.
-      CHATBOX_API_KEY: ${{ secrets.CHATBOX_API_KEY }}
       AUTOFLOW_BENCH_MAX_TOKENS: "250000"
     steps:
       - uses: actions/checkout@v7

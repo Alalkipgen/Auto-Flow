@@ -29,13 +29,10 @@ object RemoteModelConfig {
     /** Every link in the file must point here, over https / wss: the hosts the shipped file already uses. */
     val HOSTS = setOf(
         "generativelanguage.googleapis.com", "aistudio.google.com", "ai.google.dev", "labs.google",
-        "ai.chatboxai.app", "chatboxai.app", "speech.platform.bing.com",
+        "speech.platform.bing.com",
         // On-device models: their source pages (GitHub, Hugging Face), and the files from this repository's releases only.
         "github.com", "huggingface.co",
     )
-
-    /** The only host the Chatbox AI license key is sent to (`chatbox.baseUrl`). */
-    const val CHATBOX_HOST = "ai.chatboxai.app"
 
     /** The only host the Edge voices' token is sent to (`tts.edge.endpoint`). */
     const val EDGE_HOST = "speech.platform.bing.com"
@@ -52,7 +49,7 @@ object RemoteModelConfig {
 
     /**
      * Null when [text] may be used: small, parses, has text and voice models, links only to [HOSTS] (model files only to
-     * [RELEASES], the Chatbox AI and Edge endpoints only to [CHATBOX_HOST] / [EDGE_HOST]), holds no key.
+     * [RELEASES], the Edge endpoint only to [EDGE_HOST]), holds no key.
      */
     fun problem(text: String): String? {
         if (text.encodeToByteArray().size > MAX_BYTES) return "larger than ${MAX_BYTES / 1024} KB"
@@ -66,7 +63,7 @@ object RemoteModelConfig {
         config.onDevice.models.flatMap { it.files }.mapNotNull { it.mirror }.firstOrNull { !it.startsWith(MIRROR) || ".." in it }
             ?.let { return "on-device model mirror outside the Model mirror's releases ($it)" }
         walk(root)?.let { return it }
-        return pinned("chatbox.baseUrl", config.chatbox.baseUrl, CHATBOX_HOST) ?: pinned("tts.edge.endpoint", config.tts.edge.endpoint, EDGE_HOST)
+        return pinned("tts.edge.endpoint", config.tts.edge.endpoint, EDGE_HOST)
     }
 
     /** A key or token goes with every request to [field]: another known host (a page, GitHub) is still refused. */
@@ -76,8 +73,8 @@ object RemoteModelConfig {
     /**
      * The host a request to [s] really goes to, read by the HTTP client's own parser (`io.ktor.http.Url`), or null when
      * the link is not one plain https / wss address: a user name or password before the host (`host:443@evil`), another
-     * port, a backslash, a space or a control character. A cut-at-the-first-`/` reading said `ai.chatboxai.app` for
-     * `https://ai.chatboxai.app:443@evil.example/`, where the client sends to `evil.example`.
+     * port, a backslash, a space or a control character. A cut-at-the-first-`/` reading said `speech.platform.bing.com` for
+     * `wss://speech.platform.bing.com:443@evil.example/`, where the client sends to `evil.example`.
      */
     internal fun host(s: String): String? {
         if (s.any { it == '@' || it == '\\' || it.isWhitespace() || it.isISOControl() }) return null

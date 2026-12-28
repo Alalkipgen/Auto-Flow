@@ -143,7 +143,7 @@ class ModelChainTest {
         assertEquals(NetworkFailure.NOT_CONNECTED, NetworkFailure.attempt("the Gemini API", ConnectException()).code)
         assertEquals(NetworkFailure.NOT_CONNECTED, NetworkFailure.attempt("x", IllegalStateException("wrapped", UnknownHostException())).code)
         assertEquals("network", NetworkFailure.attempt("x", IllegalStateException("Connection reset")).code)
-        assertEquals("Cannot reach Chatbox AI: Connection refused", NetworkFailure.attempt("Chatbox AI", ConnectException()).msg)
+        assertEquals("Cannot reach Gemini TTS: Connection refused", NetworkFailure.attempt("Gemini TTS", ConnectException()).msg)
         assertTrue(AiResult.Failed("network", "x").isBusy())
     }
 

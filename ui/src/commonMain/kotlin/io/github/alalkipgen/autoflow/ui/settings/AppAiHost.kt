@@ -2,8 +2,6 @@ package io.github.alalkipgen.autoflow.ui.settings
 
 import io.github.alalkipgen.autoflow.ui.i18n.*
 import io.github.alalkipgen.autoflow.ai.registry.AiHost
-import io.github.alalkipgen.autoflow.ai.registry.CapabilityRouter
-import io.github.alalkipgen.autoflow.ai.registry.Engine
 import io.github.alalkipgen.autoflow.platform.Clipboard
 import io.github.alalkipgen.autoflow.platform.PlatformResult
 import io.github.alalkipgen.autoflow.platform.SecretNames
@@ -47,16 +45,6 @@ class AppAiHost(
     override fun onDeviceVoice(id: String): io.github.alalkipgen.autoflow.core.ondevice.OnDeviceVoice? = voices?.invoke(id)
 
     override fun textService(): String = settings.state.value.textService
-
-    override fun transcribeService(): String = settings.state.value.transcribeService
-
-    override suspend fun chatboxKey(): String? = secrets.get(SecretNames.CHATBOX_LICENSE_KEY).getOrNull()?.takeIf { it.isNotBlank() }
-
-    override fun chatboxTextModel(): String? = settings.state.value.chatboxTextModel.takeIf { it.isNotBlank() }
-
-    override fun chatboxTranscribeModel(): String? = settings.state.value.chatboxTranscribeModel.takeIf { it.isNotBlank() }
-
-    override fun chatboxEffort(): String? = settings.state.value.chatboxEffort.takeIf { it.isNotBlank() }
 }
 
 enum class KeyState { SET, MISSING, UNREADABLE, UNSUPPORTED }
@@ -69,18 +57,6 @@ fun SecureStorage.geminiKeyState(): KeyState {
     return if (other) KeyState.SET else first
 }
 
-/**
- * Settings' one API keys row: SET when any Gemini key or the Chatbox AI key is saved; else UNREADABLE when either
- * cannot be read; else the Gemini state. [chatbox] is null when Chatbox AI is not offered.
- */
-internal fun apiKeysState(gemini: KeyState, chatbox: KeyState?): KeyState = when {
-    gemini == KeyState.SET || chatbox == KeyState.SET -> KeyState.SET
-    gemini == KeyState.UNREADABLE || chatbox == KeyState.UNREADABLE -> KeyState.UNREADABLE
-    else -> gemini
-}
-
-fun SecureStorage.chatboxKeyState(): KeyState = get(SecretNames.CHATBOX_LICENSE_KEY).toKeyState()
-
 internal fun PlatformResult<String?>.toKeyState(): KeyState = when (this) {
     is PlatformResult.Ok -> if (value.isNullOrBlank()) KeyState.MISSING else KeyState.SET
     is PlatformResult.Failed -> KeyState.UNREADABLE
@@ -88,35 +64,28 @@ internal fun PlatformResult<String?>.toKeyState(): KeyState = when (this) {
 }
 
 /**
- * Home's AI line: null while AI calls can run — the Chatbox AI key when Settings sends text or Transcribe there
- * ([chatbox] = its key state), and a Gemini key when either still goes to Gemini ([gemini]) — so Home shows nothing;
- * otherwise the provider state (no key, Windows-only key storage) as a warning that opens Settings.
+ * Home's AI line: null while AI calls can run (a Gemini key is saved: Transcribe, Watch and pictures always use it) — so
+ * Home shows nothing; otherwise the provider state (no key, Windows-only key storage) as a warning that opens Settings.
  * "Flow ● Manual" is never shown: Flow is always manual.
  */
-fun providerWarning(key: KeyState, language: UiLanguage = UiLanguage.ENGLISH, chatbox: KeyState? = null, gemini: Boolean = chatbox == null): String? = when {
-    chatbox != null && chatbox != KeyState.SET -> UiText.AI_CHATBOX_NO_KEY.text(language)
-    !gemini || key == KeyState.SET -> null
-    key == KeyState.UNSUPPORTED -> UiText.AI_WINDOWS.text(language)
+fun providerWarning(key: KeyState, language: UiLanguage = UiLanguage.ENGLISH): String? = when (key) {
+    KeyState.SET -> null
+    KeyState.UNSUPPORTED -> UiText.AI_WINDOWS.text(language)
     else -> UiText.AI_NO_KEY.text(language)
 }
 
 /** Live AI provider warning for Home. Call [refreshKey] after the key is saved or removed. */
 class ProviderStatusModel(private val settings: SettingsStore, private val secrets: SecureStorage) {
     private val key = MutableStateFlow(secrets.geminiKeyState())
-    private val chatbox = MutableStateFlow(secrets.chatboxKeyState())
 
     /** Home's AI warning ([providerWarning]); null while AI is ready. */
-    val warning: Flow<String?> = combine(settings.state, key, chatbox) { s, k, c -> warningText(s, k, c) }
+    val warning: Flow<String?> = combine(settings.state, key) { s, k -> warningText(s, k) }
 
-    fun currentWarning(): String? = warningText(settings.state.value, key.value, chatbox.value)
+    fun currentWarning(): String? = warningText(settings.state.value, key.value)
 
-    private fun warningText(s: AppSettings, k: KeyState, c: KeyState): String? {
-        val engines = listOf(CapabilityRouter.textEngine(s.textService), CapabilityRouter.transcribeEngine(s.transcribeService))
-        return providerWarning(k, UiLanguage.fromCode(s.uiLanguage), c.takeIf { Engine.CHATBOX in engines }, gemini = Engine.GEMINI in engines)
-    }
+    private fun warningText(s: AppSettings, k: KeyState): String? = providerWarning(k, UiLanguage.fromCode(s.uiLanguage))
 
     fun refreshKey() {
         key.value = secrets.geminiKeyState()
-        chatbox.value = secrets.chatboxKeyState()
     }
 }

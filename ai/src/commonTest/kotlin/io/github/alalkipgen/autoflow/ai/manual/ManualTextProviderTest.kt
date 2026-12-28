@@ -22,7 +22,7 @@ import kotlin.test.assertTrue
 class ManualTextProviderTest {
     private val schema = JsonSchema(JsonObject(mapOf("type" to JsonPrimitive("object"))))
 
-    @Test fun aRequestWithNoAnswerGoesOnTheDeskAsTheChatboxWireWouldSendItAndWaits() = runTest {
+    @Test fun aRequestWithNoAnswerGoesOnTheDeskWithItsSchemaAndWaits() = runTest {
         val desk = ManualDesk()
         val r = ManualTextProvider(desk).json("Say hi.", schema, "Be brief.")
         assertEquals(AiResult.Deferred(ManualTextProvider.INSTRUCTION), r)
@@ -46,6 +46,18 @@ class ManualTextProviderTest {
             assertEquals(ManualTextProvider.MODEL, ok.usage?.model)
         }
         assertIs<AiResult.Deferred>(manual.json("Say bye.", schema, null), "another request is asked on its own")
+    }
+
+    @Test fun aPasteIsReadAsIsInAFenceOrBetweenItsOutermostBrackets() = runTest {
+        val want = Json.parseToJsonElement("{\"a\":[1,2]}")
+        for (text in listOf("  {\"a\":[1,2]}  ", "```\n{\"a\":[1,2]}\n```", "```JSON\n{\"a\":[1,2]}```", "Here you go: {\"a\":[1,2]} Bye.")) {
+            val desk = ManualDesk()
+            ManualTextProvider(desk).json("Say hi.", schema, null)
+            assertEquals(want, assertIs<ManualDesk.Paste.Saved>(desk.paste(text), text).value, text)
+        }
+        val desk = ManualDesk()
+        ManualTextProvider(desk).json("Say hi.", schema, null)
+        assertEquals(ManualDesk.Paste.NotJson, desk.paste("{ half an answer"))
     }
 
     // Subtitles and Dubbing translation, lint fixes, lexicon suggestions and the dub audit share IdRepair.

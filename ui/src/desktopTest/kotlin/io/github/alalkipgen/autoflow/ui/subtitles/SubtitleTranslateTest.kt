@@ -151,15 +151,12 @@ class SubtitleTranslateTest {
     private fun ComposeUiTest.waitTag(tag: String, ms: Long = 10_000) = waitUntil(timeoutMillis = ms) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
     private val selected = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "selected")
 
-    /** Settings → Services sends text to Chatbox AI: the button and the confirm card name it, not Gemini. */
-    @Test fun theButtonAndConfirmNameTheTextServiceSettingsPicks() = runDesktopComposeUiTest(width = 412, height = 900) {
+    /** Settings → Services sends text to Manual AI: the button names it, not Gemini. */
+    @Test fun theButtonNamesTheTextServiceSettingsPicks() = runDesktopComposeUiTest(width = 412, height = 900) {
         val f = Fixture()
-        show(f, ai = AiNames.of(io.github.alalkipgen.autoflow.ai.registry.AiService.CHATBOX, io.github.alalkipgen.autoflow.ai.registry.AiService.GEMINI))
+        show(f, ai = AiNames.of(io.github.alalkipgen.autoflow.ai.registry.AiService.MANUAL))
         waitTag("subtitles-translate")
-        onNodeWithTag("subtitles-translate").assertTextContains("Translate to Burmese (Chatbox AI)", substring = true)
-        press("subtitles-translate")
-        waitTag("subtitles-translate-confirm")
-        onNodeWithTag("subtitles-translate-facts").assertTextEquals("Translate 3 lines: 2 Chatbox AI requests.")
+        onNodeWithTag("subtitles-translate").assertTextContains("Translate to Burmese (Manual AI)", substring = true)
         assertTrue(f.sent.isEmpty(), "nothing is sent before Start")
     }
 

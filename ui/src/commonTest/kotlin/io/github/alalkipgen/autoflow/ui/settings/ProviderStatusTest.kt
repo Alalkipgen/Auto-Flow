@@ -16,25 +16,12 @@ class ProviderStatusTest {
     private val fs = InMemoryFileSystem()
 
     @Test
-    fun hostSendsTextAndTranscribeWhereSettingsSay() = runTest {
+    fun hostSendsTextWhereSettingsSay() = runTest {
         val settings = SettingsStore(fs, "/c/settings.json")
-        val secrets = MemorySecureStorage()
-        val host = AppAiHost(settings, secrets, { PlatformResult.Ok(Unit) }, { PlatformResult.Ok(Unit) })
+        val host = AppAiHost(settings, MemorySecureStorage(), { PlatformResult.Ok(Unit) }, { PlatformResult.Ok(Unit) })
         assertEquals("gemini", host.textService())
-        assertEquals("gemini", host.transcribeService())
-        assertNull(host.chatboxKey())
-        secrets.put(SecretNames.CHATBOX_LICENSE_KEY, "LIC")
-        settings.update { it.copy(textService = "chatbox") }
-        assertEquals("chatbox", host.textService())
-        assertEquals("gemini", host.transcribeService())
-        assertEquals("LIC", host.chatboxKey())
-        val status = ProviderStatusModel(settings, secrets)
-        assertEquals("Gemini API ● No key", status.currentWarning(), "Transcribe still goes to Gemini, which has no key")
-        settings.update { it.copy(transcribeService = "chatbox") }
-        assertNull(status.currentWarning(), "the Chatbox key is set and nothing goes to Gemini")
-        secrets.remove(SecretNames.CHATBOX_LICENSE_KEY)
-        status.refreshKey()
-        assertEquals("Chatbox AI ● No key", status.warning.first())
+        settings.update { it.copy(textService = "manual") }
+        assertEquals("manual", host.textService())
     }
 
     /** Home shows an AI line only when AI cannot run as set up — never "Flow ● Manual". */
@@ -50,33 +37,13 @@ class ProviderStatusTest {
         assertNull(model.warning.first())
         assertNull(model.currentWarning())
 
-        settings.update { it.copy(textService = "chatbox") }
-        assertEquals("Chatbox AI ● No key", model.warning.first())
-        secrets.put(SecretNames.CHATBOX_LICENSE_KEY, "LIC")
+        settings.update { it.copy(textService = "manual") }
+        secrets.remove(SecretNames.GEMINI_API_KEY)
         model.refreshKey()
-        assertNull(model.warning.first())
-
-        // Text on Gemini, Transcribe on Chatbox AI without its key: Home says so.
-        settings.update { it.copy(textService = "gemini", transcribeService = "chatbox") }
-        secrets.remove(SecretNames.CHATBOX_LICENSE_KEY)
-        model.refreshKey()
-        assertEquals("Chatbox AI ● No key", model.warning.first())
+        assertEquals("Gemini API ● No key", model.warning.first(), "Manual text: Transcribe and Watch still need Gemini")
 
         assertEquals("Gemini API ● Windows only", providerWarning(MemorySecureStorage(unsupported = true).geminiKeyState()))
         assertEquals("Gemini API ● Key မရှိ", providerWarning(KeyState.UNREADABLE, io.github.alalkipgen.autoflow.ui.i18n.UiLanguage.BURMESE))
-    }
-
-    /** Settings' API keys row: Saved when any Gemini key or the Chatbox AI key (when offered) is saved. */
-    @Test
-    fun apiKeysStateIsSavedWhenAnyKeyIs() {
-        val set = KeyState.SET
-        val missing = KeyState.MISSING
-        val unreadable = KeyState.UNREADABLE
-        val unsupported = KeyState.UNSUPPORTED
-        listOf(
-            Triple(set, null, set), Triple(missing, set, set), Triple(missing, missing, missing), Triple(missing, null, missing),
-            Triple(unreadable, missing, unreadable), Triple(missing, unreadable, unreadable), Triple(unsupported, unsupported, unsupported),
-        ).forEach { (gemini, chatbox, want) -> assertEquals(want, apiKeysState(gemini, chatbox), "$gemini, $chatbox") }
     }
 
     /** Settings counts the Gemini keys by Home's rule: any saved key (1–5) is SET. */

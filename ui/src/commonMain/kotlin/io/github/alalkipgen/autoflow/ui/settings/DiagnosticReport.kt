@@ -57,10 +57,9 @@ class DiagnosticReport(
             add("Build: ${info?.version ?: "unknown"}")
             add("System: ${info?.system ?: "unknown"}")
             add("UI language: ${s.uiLanguage}")
-            add("AI services: text: ${s.textService} · transcribe: ${s.transcribeService}")
+            add("AI services: text: ${s.textService}")
             val savedKeys = (1..SecretNames.GEMINI_KEY_SLOTS).filter { secrets.get(SecretNames.geminiKey(it)).toKeyState() == KeyState.SET }
             add("Gemini keys: ${secrets.geminiKeyState().name.lowercase()} · saved: ${savedKeys.joinToString().ifEmpty { "none" }}")
-            add("Chatbox AI key: ${secrets.get(SecretNames.CHATBOX_LICENSE_KEY).toKeyState().name.lowercase()}")
             add("Model config: ${models.source}")
             models.problem?.let { add("Model config problem: $it") }
             add("Text models: ${c.text.candidates.joinToString().ifEmpty { "none" }}")
@@ -126,7 +125,7 @@ class DiagnosticReport(
      */
     internal fun mask(text: String): String {
         var out = text
-        val names = (1..SecretNames.GEMINI_KEY_SLOTS).map(SecretNames::geminiKey) + SecretNames.CHATBOX_LICENSE_KEY
+        val names = (1..SecretNames.GEMINI_KEY_SLOTS).map(SecretNames::geminiKey)
         secrets.getAll(names).getOrNull().orEmpty().values.mapNotNull { it?.trim()?.takeIf { k -> k.length >= 4 } }
             .forEach { out = out.replace(it, MASK) }
         out = GOOGLE_KEY.replace(out, MASK)

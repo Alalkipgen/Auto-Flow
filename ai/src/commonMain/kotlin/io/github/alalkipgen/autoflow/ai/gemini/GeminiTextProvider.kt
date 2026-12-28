@@ -25,10 +25,7 @@ class GeminiTextProvider(
     private val chain: ModelChain = ModelChain(),
     private val baseUrl: String = DEFAULT_BASE_URL,
     private val temperature: Double? = 0.7,
-    /** Chatbox AI sends the same calls as OpenAI-compatible chat completions. */
     private val wire: JsonWire = GeminiJsonWire(http, baseUrl),
-    /** The model picked in Settings (Chatbox AI), tried before [candidates]; null = only [candidates]. */
-    private val picked: () -> String? = { null },
     private val thinking: ((String) -> WatchThinking)? = null,
 ) : TextProvider {
     override suspend fun json(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> = chain.reading { jsonOnce(prompt, schema, system) }
@@ -36,7 +33,7 @@ class GeminiTextProvider(
     private suspend fun jsonOnce(prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> {
         val key = apiKey()?.trim().orEmpty()
         if (key.isEmpty()) return AiResult.Failed("no_api_key", wire.noKey)
-        val models = (listOfNotNull(picked()?.trim()?.takeIf { it.isNotEmpty() }) + candidates).distinct()
+        val models = candidates.distinct()
         val pick = thinking ?: run {
             val body = wire.body(prompt, schema, system, temperature)
             return chain.run(models, key) { model, k -> attempt(model, k, body) }

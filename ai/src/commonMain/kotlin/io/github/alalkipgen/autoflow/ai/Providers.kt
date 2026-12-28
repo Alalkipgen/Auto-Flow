@@ -15,7 +15,7 @@ value class JsonSchema(val json: JsonObject)
 interface TextProvider {
     suspend fun json(prompt: String, schema: JsonSchema, system: String? = null): AiResult<JsonElement>
 
-    /** Who answers the next call, as the job cards name it ("Gemini", "Chatbox AI", "Manual AI"). */
+    /** Who answers the next call, as the job cards name it ("Gemini", "Manual AI"). */
     val service: String get() = Engine.GEMINI.label
 }
 
@@ -42,7 +42,7 @@ interface TtsProvider {
 interface TranscribeProvider {
     suspend fun transcribe(audio: ByteArray, lang: String, mime: String = "audio/wav", lines: List<String> = emptyList()): AiResult<Transcript>
 
-    /** Who answers the next call, as the job cards name it ("Gemini", "Chatbox AI"). */
+    /** Who answers the next call, as the job cards name it ("Gemini"). */
     val service: String get() = Engine.GEMINI.label
 
     /**

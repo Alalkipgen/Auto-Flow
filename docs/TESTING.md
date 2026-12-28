@@ -97,8 +97,7 @@ Set it back to 1 to rule out a clash between parallel tests.
 
 ## Live AI runs
 
-`.github/workflows/live-ai.yml`. Opt-in, never part of normal CI. Needs the secret `GEMINI_API_KEY` (optional `GEMINI_API_KEY_2` and
-`CHATBOX_API_KEY`). Start it from the Actions tab (pick a suite and a key), or push a change to
+`.github/workflows/live-ai.yml`. Opt-in, never part of normal CI. Needs the secret `GEMINI_API_KEY` (optional `GEMINI_API_KEY_2`). Start it from the Actions tab (pick a suite and a key), or push a change to
 `.github/live-ai-run.txt` with lines `suite = <name>`, `key = primary | second` (and for the voice bench
 `part = all | voices | numbers`). Locally: `./gradlew :ai:desktopTest -PliveAi=true --tests
 '*<Name>LiveTest*'`. Each bench stays under 250,000 tokens (`AUTOFLOW_BENCH_MAX_TOKENS`) and uploads

@@ -30,8 +30,8 @@ languages that pass.
 - **Gemini baseline:** the app's `GeminiTranscribeProvider.transcribeScenes`, one request a language: the 25 clips
   joined with 1 s of silence into one AAC (as `SceneAudio` sends), each clip a scene, the language given, the first
   model of `config/models.json` `text.candidates` (the list the app transcribes with — Flash today; the chain's
-  later models are not tried, so a Lite answer cannot slip in; Chatbox AI's Gemini only once the Gemini key is at its
-  usage limit — the owner's rule of 2026-12-02). A clip's text = the lines of its scene.
+  later models are not tried, so a Lite answer cannot slip in; a fallback service's Gemini, since removed, only once the
+  Gemini key was at its usage limit — the owner's rule of 2026-12-02). A clip's text = the lines of its scene.
 - **No baseline** when a language was answered by a Lite model or not at all: that language is not judged in this run
   (not a fail); it is run again on the other key.
 - **Pass:** on-device number-free rate × 100 ≤ Gemini number-free rate × 100 + 3.
@@ -121,7 +121,7 @@ The report below is unchanged (also in [`on-device-asr/run-47064104099.md`](on-d
 - **en, ja, ko fail** on accuracy — on-device 7.6 / 8.8 / 9.2 % against Gemini 2.3 / 3.2 / 2.9 % (bars 5.3 / 6.2 /
   5.9 %); en also on timing (20 / 25 = 80 % < 90 %; ja 23 / 25 and ko 25 / 25 pass). The test clips read worse than
   dev did (en 4.8 → 7.6 %, ja 5.6 → 8.8 %), so the dev tuning did not carry over. en and ko's Gemini answers came from
-  Chatbox's `gemini-3.8-flash` (the second key was at its daily Flash limit), zh and ja's from `gemini-3.5-flash`.
+  the fallback's `gemini-3.8-flash` (the second key was at its daily Flash limit), zh and ja's from `gemini-3.5-flash`.
 - By R-1 each failed language gets **one fix round**, judged by this page's method unchanged on a new run; a language
   that still fails stays on Gemini. A 6-point gap is not a VAD setting — Q-72 asks what the fix round may change.
 - **Speed and size:** 10 min of sound in 9.9 s on the runner (2 threads); six 10-min passes through one engine, no

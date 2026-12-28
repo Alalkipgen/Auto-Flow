@@ -132,11 +132,11 @@ private fun MainPage(state: SettingsUiState, model: SettingsModel, info: AppInfo
     })
     Group(tr(UiText.V3_AI_KEYS), buildList<@Composable () -> Unit> {
         add {
-            // One row for every key (the Gemini keys and, when offered, the Chatbox AI key); Saved when any is saved.
+            // One row for every Gemini key; Saved when any is saved.
             GlassSettingsRow(tr(UiText.API_KEYS), { open(SettingsPage.AI) }, { GlassRowTile(AfIcons.Fill.Key, AutoFlowColors.Purple) },
                 Modifier.testTag("settings-row-gemini"),
                 subtitle = if (state.keyState == KeyState.UNSUPPORTED) tr(UiText.KEY_UNSUPPORTED) else todayCalls(state, retries = false),
-                trailing = keyChip(apiKeysState(state.geminiKeysState, state.chatboxKeyState.takeIf { model.chatboxOffered }),
+                trailing = keyChip(state.geminiKeysState,
                     tr(UiText.API_KEYS_NOT_SAVED), "api-keys-chip"))
         }
         add {

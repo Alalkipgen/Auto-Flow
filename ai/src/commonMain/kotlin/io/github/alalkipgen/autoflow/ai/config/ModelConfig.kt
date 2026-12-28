@@ -22,8 +22,6 @@ data class ModelConfig(
     val image: ImageModels = ImageModels(),
     val tts: TtsModels = TtsModels(),
     val flow: FlowHints = FlowHints(),
-    /** The second AI service for text and transcription, paid with a Chatbox AI license key. */
-    val chatbox: ChatboxConfig = ChatboxConfig(),
     /** Rates for the cost range shown before a run. */
     val cost: CostRates = CostRates(),
     /** Watch Mode's upload and how the AI looks at the video. */
@@ -59,7 +57,6 @@ data class ModelConfig(
                     text = config.text.copy(candidates = clean(config.text.candidates)),
                     image = config.image.copy(candidates = clean(config.image.candidates)),
                     tts = config.tts,  // TtsCandidate ids are validated by the JSON deserializer
-                    chatbox = config.chatbox.copy(text = clean(config.chatbox.text), transcribe = clean(config.chatbox.transcribe)),
                     cost = config.cost.safe(),
                     watch = config.watch.safe(),
                     onDevice = config.onDevice.safe(),
@@ -73,24 +70,6 @@ data class ModelConfig(
 
         private fun clean(ids: List<String>) = ids.map { it.trim() }.filter { id -> id.any { it.isLetterOrDigit() } }.distinct()
     }
-}
-
-/**
- * Chatbox AI: an OpenAI-compatible API at [baseUrl] whose key is the Chatbox AI license key (a paid plan;
- * every call uses its points). [text] and [transcribe] are model chains like `text.candidates`; Transcribe sends audio,
- * so its models must take audio input (empty = [text]).
- */
-@Serializable
-@SerialName("ChatboxConfig")
-data class ChatboxConfig(
-    val baseUrl: String = "",
-    val text: List<String> = emptyList(),
-    val transcribe: List<String> = emptyList(),
-    /** Where the owner finds the license key. */
-    val keyUrl: String = "",
-) {
-    val available: Boolean get() = baseUrl.isNotBlank() && text.isNotEmpty()
-    val transcribeModels: List<String> get() = transcribe.ifEmpty { text }
 }
 
 /**
@@ -192,7 +171,7 @@ data class TextModels(
     /**
      * Per model, what a Gemini text request (Recap script, Dubbing and Subtitles translation,
      * every JSON text call) asks to think — the same forms as [WatchModels.thinking]; a model not listed gets nothing
-     * (its default). Chatbox AI's requests never carry it.
+     * (its default).
      */
     val thinking: Map<String, String> = emptyMap(),
 ) {

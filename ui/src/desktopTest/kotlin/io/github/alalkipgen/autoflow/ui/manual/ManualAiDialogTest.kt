@@ -143,9 +143,8 @@ class ManualAiDialogTest {
                 }
                 waitForIdle()
                 val where = "${language.code} $width/$font"
-                // Manual ships — without Chatbox AI, text still offers Gemini and Manual.
+                // Text offers Gemini and Manual.
                 onNodeWithTag("text-service-gemini").assertExists()
-                onNodeWithTag("text-service-chatbox").assertDoesNotExist()
                 onNodeWithTag("transcribe-service-gemini").assertDoesNotExist() // Transcribe sends sound: never Manual
                 click("text-service-manual")
                 assertEquals(AiService.MANUAL, settings.state.value.textService, where)

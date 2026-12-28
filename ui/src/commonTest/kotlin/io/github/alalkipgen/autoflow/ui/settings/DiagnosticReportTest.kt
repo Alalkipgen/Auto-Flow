@@ -43,7 +43,7 @@ class DiagnosticReportTest {
         AiJob("j1", AiJobKind.MEDIA_TRANSCRIBE, "/p/S.autoflow", items = listOf("k3"), state = AiJobState.FAILED, initialItemCount = 4,
             error = "Gemini: API key not valid https://generativelanguage.googleapis.com/x?key=$key"),
     )
-    private val check = CheckEverything(settings, secrets, models, fs, { listOf("/app") }, FakeTools(ffmpeg = "/bin/ffmpeg"), { AiResult.Ok(Unit) })
+    private val check = CheckEverything(secrets, models, fs, { listOf("/app") }, FakeTools(ffmpeg = "/bin/ffmpeg"), { AiResult.Ok(Unit) })
 
     private fun report() = DiagnosticReport(settings, secrets, models, fs, "/app", FakeTools(ffmpeg = "/bin/ffmpeg"), AppInfo("1.0.0 (abc1234)", system = "Linux 6.1 (amd64)"),
         UsageCounter(fs, "/app/usage.json"), check, { jobs }, { setOf("text-a") }, Clipboard { copied += it; PlatformResult.Ok(Unit) }, share, clock)
@@ -51,20 +51,18 @@ class DiagnosticReportTest {
     @Test
     fun theReportSaysWhatMattersAndNeverAKey() = runTest {
         secrets.put(SecretNames.GEMINI_API_KEY, key)
-        secrets.put(SecretNames.CHATBOX_LICENSE_KEY, "cb-license-9876")
-        jobs = jobs + AiJob("j2", AiJobKind.TTS_ALL, "/p/R.autoflow", state = AiJobState.DONE, initialItemCount = 2, error = "cb-license-9876 refused",
+        jobs = jobs + AiJob("j2", AiJobKind.TTS_ALL, "/p/R.autoflow", state = AiJobState.DONE, initialItemCount = 2, error = "refused",
             tokens = io.github.alalkipgen.autoflow.core.recap.AiTokens(3, 5_000, 2_048, 300, 0))
         check.runAll()
         val text = report().text()
         jobs = jobs + AiJob("j3", AiJobKind.MEDIA_TRANSCRIBE, "/p/T.autoflow", items = listOf("a", "b", "c"), state = AiJobState.QUEUED, initialItemCount = 1)
         listOf("MEDIA_TRANSCRIBE QUEUED · 0/3 done").forEach { assertTrue(it in report().text(), "items added after the start: $it") }
         jobs = jobs.dropLast(1)
-        listOf("Build: 1.0.0 (abc1234)", "System: Linux 6.1 (amd64)", "AI services: text: gemini · transcribe: gemini", "Gemini keys: set · saved: 1", "Chatbox AI key: set",
+        listOf("Build: 1.0.0 (abc1234)", "System: Linux 6.1 (amd64)", "AI services: text: gemini", "Gemini keys: set · saved: 1",
             "Text models: text-a, text-b", "Retired this session: text-a", "ffmpeg: /bin/ffmpeg", "Check everything:", "[OK] Gemini key",
             "MEDIA_TRANSCRIBE FAILED · 3/4 done", "TTS_ALL DONE · 2/2 done", "5300 tokens (2048 cached) in 3 requests").forEach { assertTrue(it in text, "missing \"$it\" in:\n$text") }
         assertFalse(key in text, "the Gemini key never appears")
         assertFalse("thisIsTheUsersOwnKey" in text)
-        assertFalse("cb-license-9876" in text, "nor the Chatbox AI key")
         assertTrue("key=${DiagnosticReport.MASK}" in text)
     }
 
@@ -95,7 +93,7 @@ class DiagnosticReportTest {
     fun headerAndJsonFormsOfAKeyNoLongerSavedAreMasked() {
         val m = DiagnosticReport.MASK
         assertEquals("x-goog-api-key: $m | X-Api-Key:$m | \"apiKey\": \"$m\", 'license_key':'$m' | Authorization: $m end",
-            report().mask("x-goog-api-key: oldkey-1234 | X-Api-Key:abc123 | \"apiKey\": \"cb-old-license\", 'license_key':'L-99' | Authorization: Basic dXNlcjpwYXNz end"))
+            report().mask("x-goog-api-key: oldkey-1234 | X-Api-Key:abc123 | \"apiKey\": \"old-license\", 'license_key':'L-99' | Authorization: Basic dXNlcjpwYXNz end"))
         assertEquals("{\"token\":\"$m\",\"password\": \"$m\"}", report().mask("{\"token\":\"t0k3n\",\"password\": \"hunter2\"}"))
         val plain = "prompt tokens: 1200, keys: 2 saved, Gemini key 2: busy, model: gemini-3.5-flash"
         assertEquals(plain, report().mask(plain), "counts and names stay readable")

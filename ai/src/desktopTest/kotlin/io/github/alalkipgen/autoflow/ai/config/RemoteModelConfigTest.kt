@@ -25,7 +25,7 @@ class RemoteModelConfigTest {
 
     @Test
     fun unknownHostsAndInsecureLinksAreRefused() {
-        assertTrue(problem(repo.replace("https://ai.chatboxai.app/v1", "https://evil.example.com/v1"))!!.contains("unknown host (evil.example.com)"))
+        assertTrue(problem(repo.replace("https://labs.google/fx/tools/flow", "https://evil.example.com/flow"))!!.contains("unknown host (evil.example.com)"))
         assertTrue(problem(repo.replace("wss://speech.platform.bing.com", "wss://speech.platform.bing.com.evil.io"))!!.contains("unknown host"))
         assertTrue(problem(repo.replace("https://labs.google", "http://labs.google"))!!.contains("insecure"))
         assertTrue(problem(repo.replace("wss://speech", "ws://speech"))!!.contains("insecure"))
@@ -41,47 +41,46 @@ class RemoteModelConfigTest {
             "https://huggingface.co/x/y/resolve/main/silero-vad.onnx"))!!.contains("outside this repository's releases"))
     }
 
-    /** The license key and the Edge token go only to their own service, not to another host the file may link to. */
+    /** The Edge token goes only to its own service, not to another host the file may link to. */
     @Test
-    fun theKeyedEndpointsStayOnTheirOwnHost() {
-        assertEquals("chatbox.baseUrl must point to ai.chatboxai.app", problem(repo.replace("https://ai.chatboxai.app/v1", "https://github.com/v1")))
-        assertEquals("chatbox.baseUrl must point to ai.chatboxai.app", problem(repo.replace("https://ai.chatboxai.app/v1", "https://chatboxai.app/v1")))
+    fun theKeyedEndpointStaysOnItsOwnHost() {
         assertEquals("tts.edge.endpoint must point to speech.platform.bing.com",
-            problem(repo.replace("wss://speech.platform.bing.com/consumer", "wss://ai.chatboxai.app/consumer")))
+            problem(repo.replace("wss://speech.platform.bing.com/consumer", "wss://github.com/consumer")))
+    }
+
+    /** Only the hosts the app's own services use: Gemini, Flow, Edge voices and the on-device model pages and files. */
+    @Test
+    fun theAllowedHostsAreTheShippedServicesOnly() {
+        assertEquals(setOf("generativelanguage.googleapis.com", "aistudio.google.com", "ai.google.dev", "labs.google",
+            "speech.platform.bing.com", "github.com", "huggingface.co"), RemoteModelConfig.HOSTS)
     }
 
     /**
-     * The host is read the way the HTTP client reads it: `https://ai.chatboxai.app:443@evil.example/v1` goes to
-     * `evil.example` with `ai.chatboxai.app` as a user name, so it, and every link that is not one plain address, is refused.
+     * The host is read the way the HTTP client reads it: `wss://speech.platform.bing.com:443@evil.example/` goes to
+     * `evil.example` with the known host as a user name, so it, and every link that is not one plain address, is refused.
      */
     @Test
     fun aLinkThatHidesItsRealHostIsRefused() {
-        val chatbox = "https://ai.chatboxai.app/v1"
-        for (bad in listOf("https://ai.chatboxai.app:443@evil.example/v1", "https://ai.chatboxai.app@evil.example/v1",
-            "https://ai.chatboxai.app\\@evil.example/v1", "https://ai.chatboxai.app%40evil.example/v1", "https://ai.chatboxai.app./v1",
-            "https://ai.chatboxai.app.evil.example/v1", "https://ai.chatboxai.app:8443/v1", "https://ai.chatboxai.app /v1",
-            "https://user:pass@ai.chatboxai.app/v1", "https://ai.chatboxai.app\t/v1")) {
-            assertTrue(problem(repo.replace(chatbox, bad)) != null, bad)
-        }
         val edge = "wss://speech.platform.bing.com/consumer"
         for (bad in listOf("wss://speech.platform.bing.com:443@evil.example/consumer", "wss://speech.platform.bing.com@evil.example/consumer",
-            "wss://speech.platform.bing.com:444/consumer")) {
+            "wss://speech.platform.bing.com\\@evil.example/consumer", "wss://speech.platform.bing.com%40evil.example/consumer",
+            "wss://speech.platform.bing.com./consumer", "wss://speech.platform.bing.com.evil.example/consumer",
+            "wss://speech.platform.bing.com:444/consumer", "wss://speech.platform.bing.com /consumer", "wss://speech.platform.bing.com\t/consumer")) {
             assertTrue(problem(repo.replace(edge, bad)) != null, bad)
         }
         // A link elsewhere in the file is read the same way.
         assertTrue(problem(repo.replace("https://labs.google/fx", "https://labs.google:443@evil.example/fx")) != null)
         // The same host in capitals is the same host; the default port written out is the same address.
-        assertNull(problem(repo.replace(chatbox, "https://AI.ChatboxAI.app/v1")))
-        assertNull(problem(repo.replace(chatbox, "https://ai.chatboxai.app:443/v1")))
-        assertEquals("ai.chatboxai.app", RemoteModelConfig.host(chatbox))
+        assertNull(problem(repo.replace(edge, "wss://Speech.Platform.Bing.com/consumer")))
+        assertNull(problem(repo.replace(edge, "wss://speech.platform.bing.com:443/consumer")))
         assertEquals("speech.platform.bing.com", RemoteModelConfig.host("wss://speech.platform.bing.com/consumer/speech"))
-        assertNull(RemoteModelConfig.host("https://ai.chatboxai.app:443@evil.example/v1"))
+        assertNull(RemoteModelConfig.host("wss://speech.platform.bing.com:443@evil.example/consumer"))
     }
 
     @Test
     fun aFileWithAKeyIsRefused() {
         assertTrue(problem(repo.replaceFirst("\"text\":", "\"apiKey\": \"x\", \"text\":"))!!.contains("key field (apiKey)"))
-        assertTrue(problem(repo.replaceFirst("\"text\":", "\"chatbox_license_key\": \"x\", \"text\":"))!!.contains("key field"))
+        assertTrue(problem(repo.replaceFirst("\"text\":", "\"service_license_key\": \"x\", \"text\":"))!!.contains("key field"))
         assertTrue(problem(repo.replace("gemini-3.5-flash-lite", "AIzaSyA12345678901234567890123456789012"))!!.contains("holds a key"))
     }
 

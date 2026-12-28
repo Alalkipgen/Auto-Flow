@@ -34,7 +34,7 @@ internal fun emptyJobText(state: AiJobState, error: String?, language: UiLanguag
  * An AI job's `error` as the job card says it in [language] (shared by the Subtitles panels,
  * Voice & Audio's Speak card and the Jobs card). The engines keep their English texts (and the jobs file its old ones, so
  * old jobs still read); the known ones get the UI's words: the pause request says nothing (the card already says Paused),
- * "Gemini is busy (…)" / "Chatbox AI is busy (…)" drop the raw API detail, "No connection to … (…)" says to reconnect, a TTS model's "… is busy (…). Resume to go on." names the TTS
+ * "Gemini is busy (…)" drops the raw API detail, "No connection to … (…)" says to reconnect, a TTS model's "… is busy (…). Resume to go on." names the TTS
  * ([EdgeVoices.ttsName] of [lock] when known), no Gemini / no TTS / no sound / no ffmpeg / video changed and a job Android
  * would not start in the background get their own strings, every key at its daily limit says when they reset (from now) and
  * a Watch job that moves to another key says why (daily limit, key not accepted, not allowed), which and how big the upload is,
@@ -52,7 +52,6 @@ internal fun jobErrorText(error: String?, language: UiLanguage = UiLanguage.ENGL
     }
     error.startsWith(NO_CONNECTION) -> UiText.AI_NO_CONNECTION_RESUME.text(language)
     error.startsWith(GEMINI_BUSY) -> UiText.V3_GEMINI_BUSY_RESUME.text(language)
-    error.startsWith(CHATBOX_BUSY) -> UiText.V3_VOICE_BUSY_RESUME.text(language, "name" to Engine.CHATBOX.label)
     BUDGET_PAUSED.matchEntire(error) != null -> BUDGET_PAUSED.matchEntire(error)!!.groupValues.let { (_, limit, used, next) ->
         UiText.RUN_BUDGET_PAUSED.text(language, "limit" to grouped(limit.toLong()), "used" to grouped(used.toLong()), "next" to grouped(next.toLong()))
     }
@@ -72,7 +71,10 @@ internal fun jobErrorText(error: String?, language: UiLanguage = UiLanguage.ENGL
     error == VideoOcr.VIDEO_CHANGED -> UiText.V3_OCR_VIDEO_CHANGED.text(language)
     error == VideoOcr.OLD_JOB -> UiText.V3_OCR_OLD_JOB.text(language)
     else -> TTS_BUSY.matchEntire(error)?.let { m ->
-        UiText.V3_VOICE_BUSY_RESUME.text(language, "name" to (lock?.let(EdgeVoices::ttsName) ?: ttsNameOf(m.groupValues[1])))
+        val name = m.groupValues[1]
+        // A busy pause naming no TTS comes from an AI service that is gone: Resume now asks Gemini.
+        if (!name.contains("tts", ignoreCase = true)) UiText.V3_GEMINI_BUSY_RESUME.text(language)
+        else UiText.V3_VOICE_BUSY_RESUME.text(language, "name" to (lock?.let(EdgeVoices::ttsName) ?: ttsNameOf(name)))
     } ?: error
 }
 
@@ -87,12 +89,11 @@ internal fun AiResult.Failed.pauseText(service: String, then: String = "Resume t
 /** [pauseText] for a 429 the call could not wait out. */
 internal fun AiResult.RateLimited.pauseText(service: String): String = "$service is busy (${message.ifBlank { "rate limited" }}). Resume to go on."
 
-/** A failed call's detail with who answered in front, once: Chatbox AI's own texts already start with its name. */
+/** A failed call's detail with who answered in front, once: some texts already start with that name. */
 internal fun aiDetail(service: String, msg: String): String = if (msg.startsWith(service)) msg else "$service: $msg"
 
-/** [aiDetail] of a detail that does not say who answered: Chatbox AI's own texts start with its name, others are Gemini's. */
-internal fun aiDetail(msg: String): String =
-    aiDetail(if (msg.startsWith(Engine.CHATBOX.label)) Engine.CHATBOX.label else Engine.GEMINI.label, msg)
+/** [aiDetail] of a detail that does not say who answered: Gemini. */
+internal fun aiDetail(msg: String): String = aiDetail(Engine.GEMINI.label, msg)
 
 /**
  * [OnDeviceFailure]'s text in the UI language: a step's model ("<prefix><detail>") offers AI (Gemini) on its card; a
@@ -116,9 +117,6 @@ private const val NO_CONNECTION = "No connection"
 
 /** How [VideoTranscriber] starts its busy pause ("Gemini is busy (429 …). Resume to go on."). */
 private const val GEMINI_BUSY = "Gemini is busy"
-
-/** The same pause when Chatbox AI answers Transcribe or text. */
-private val CHATBOX_BUSY = "${Engine.CHATBOX.label} is busy"
 
 /** [VoiceSpeakJob]'s busy pause: "<model or TTS name> is busy (<detail>). Resume to go on." */
 private val TTS_BUSY = Regex("""^(.+?) is busy \(.*\)\. Resume to go on\.$""", RegexOption.DOT_MATCHES_ALL)

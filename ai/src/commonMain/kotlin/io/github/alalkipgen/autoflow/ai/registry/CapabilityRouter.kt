@@ -26,9 +26,6 @@ enum class Engine(val label: String) {
     /** Gemini with the Gemini API key. */
     GEMINI("Gemini"),
 
-    /** Chatbox AI with its license key: text and Transcribe only. */
-    CHATBOX("Chatbox AI"),
-
     /** Edge voices: no key and no published quota. */
     EDGE("Edge TTS"),
 
@@ -41,16 +38,15 @@ enum class Engine(val label: String) {
 
 /**
  * The one place that decides which [Engine] answers each [AiTask] (one code path), read on every call so a
- * Settings change applies to the next one. Text goes where Settings sends it (Gemini,
- * Chatbox AI or Manual), Transcribe to Gemini or Chatbox AI (never Manual: the audio cannot be pasted), voices to Edge
- * when the voice lock names [edgeModel], to the device when it names an on-device voice ([isVoice]) and to Gemini
- * otherwise, pictures by hand, and OCR / Watch always to Gemini — a
- * picture or uploaded-file request on the bench-tuned Gemini models, whatever the text service.
+ * Settings change applies to the next one. Text goes where Settings sends it (Gemini or Manual), Transcribe always to
+ * Gemini (never Manual: the audio cannot be pasted), voices to Edge when the voice lock names [edgeModel], to the device
+ * when it names an on-device voice ([isVoice]) and to Gemini otherwise, pictures by hand, and OCR / Watch always to
+ * Gemini — a picture or uploaded-file request on the bench-tuned Gemini models, whatever the text service.
  */
 class CapabilityRouter(private val host: AiHost, private val edgeModel: String, private val isVoice: (String) -> Boolean = { false }) {
     fun engine(task: AiTask, lockedModel: String? = null): Engine = when (task) {
         AiTask.TEXT -> textEngine(host.textService())
-        AiTask.TRANSCRIBE -> transcribeEngine(host.transcribeService())
+        AiTask.TRANSCRIBE -> Engine.GEMINI
         AiTask.TTS -> when {
             isEdge(lockedModel) -> Engine.EDGE
             isOnDevice(lockedModel) -> Engine.ON_DEVICE
@@ -61,15 +57,8 @@ class CapabilityRouter(private val host: AiHost, private val edgeModel: String, 
     }
 
     companion object {
-        /** Who answers text for a Settings text service (`AiService`); labels such as "Write script (Chatbox AI)" read it too. */
-        fun textEngine(service: String): Engine = when (service) {
-            AiService.CHATBOX -> Engine.CHATBOX
-            AiService.MANUAL -> Engine.MANUAL
-            else -> Engine.GEMINI
-        }
-
-        /** Who answers Transcribe for a Settings Transcribe service (never Manual). */
-        fun transcribeEngine(service: String): Engine = if (service == AiService.CHATBOX) Engine.CHATBOX else Engine.GEMINI
+        /** Who answers text for a Settings text service (`AiService`); labels such as "Write script (Manual AI)" read it too. */
+        fun textEngine(service: String): Engine = if (service == AiService.MANUAL) Engine.MANUAL else Engine.GEMINI
     }
 
     /** True when [lockedModel] is the Edge voices' model id (`tts.edge.model`): no API key, no Gemini fallback. */

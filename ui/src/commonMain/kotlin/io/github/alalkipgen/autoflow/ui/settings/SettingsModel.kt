@@ -36,9 +36,6 @@ data class GeminiDiagnosticRun(val id: String, val label: UiText)
 /** A saved Gemini key in slot 1–5: `••••abcd`, never the whole key; [refused] = Gemini did not accept it. */
 data class SavedGeminiKey(val slot: Int, val masked: String, val refused: Boolean = false)
 
-/** The chat models Chatbox AI offers now (Settings → Choose model), while [loading], or why they could not be read. */
-data class ChatboxModelList(val ids: List<String> = emptyList(), val loading: Boolean = false, val problem: String? = null)
-
 /** Everything the Settings screen shows. [message] is the result of the last action. */
 data class SettingsUiState(
     val settings: AppSettings,
@@ -68,9 +65,6 @@ data class SettingsUiState(
     val notice: UiNotice? = null,
     /** WAV of the last "Test Gemini TTS", for ▶. */
     val ttsSample: String? = null,
-    /** The Chatbox AI license key's state and `••••abcd`; never the whole key. */
-    val chatboxKeyState: KeyState = KeyState.MISSING,
-    val maskedChatboxKey: String? = null,
 ) {
     val testing: Boolean get() = geminiTest != null
 
@@ -106,10 +100,6 @@ class SettingsModel(
     /** Keeps the "Test Gemini TTS" sample for ▶; returns its path or null. */
     private val saveTtsSample: (ByteArray) -> String? = { null },
     private val builtInFonts: BuiltInFonts? = null,
-    /** One tiny Chatbox AI request with the saved license key; null = no Chatbox AI section. */
-    private val testChatboxCall: (suspend () -> AiResult<Unit>)? = null,
-    /** Chatbox AI's chat models now (`GET /models`); null = no model list (choosing stays on models.json). */
-    private val chatboxModelsCall: (suspend () -> AiResult<List<String>>)? = null,
     /** Diagnostics → Check everything; null = no card. */
     val checkEverything: CheckEverything? = null,
     /** Diagnostics → Diagnostic report; null = no card. */
@@ -177,64 +167,7 @@ class SettingsModel(
     private fun savedElsewhere(key: String, slot: Int): Boolean =
         (1..SecretNames.GEMINI_KEY_SLOTS).any { it != slot && secrets.get(SecretNames.geminiKey(it)).getOrNull()?.trim() == key }
 
-    /** Chatbox AI is offered when the app can test it and `config/models.json` sets it up. */
-    val chatboxOffered: Boolean get() = testChatboxCall != null && models.config.chatbox.available
-
-    fun saveChatboxKey(input: String) {
-        if (input.isBlank()) report(UiNotice(UiText.KEY_ENTER_FIRST))
-        else result(secrets.put(SecretNames.CHATBOX_LICENSE_KEY, input.trim()), UiNotice(UiText.KEY_SAVED))
-    }
-
-    /** Removing the key also sends text and Transcribe on Chatbox AI back to Gemini, so nothing waits for a key that is gone. */
-    fun removeChatboxKey() {
-        fun off(service: String) = if (service == io.github.alalkipgen.autoflow.ai.registry.AiService.CHATBOX) io.github.alalkipgen.autoflow.ai.registry.AiService.GEMINI else service
-        settings.update { it.copy(textService = off(it.textService), transcribeService = off(it.transcribeService)) }
-        result(secrets.remove(SecretNames.CHATBOX_LICENSE_KEY), UiNotice(UiText.KEY_REMOVED))
-    }
-
     fun setTextService(service: String) = change { it.copy(textService = service) }
-
-    fun setTranscribeService(service: String) = change { it.copy(transcribeService = service) }
-
-    /** The first `chatbox.text` / `chatbox.transcribe` model of models.json — used when none is picked. */
-    val chatboxDefaultTextModel: String get() = models.config.chatbox.text.firstOrNull().orEmpty()
-    val chatboxDefaultTranscribeModel: String get() = models.config.chatbox.transcribeModels.firstOrNull().orEmpty()
-
-    private val _chatboxModels = MutableStateFlow(ChatboxModelList())
-    val chatboxModels: StateFlow<ChatboxModelList> = _chatboxModels.asStateFlow()
-
-    /** Reads the model list from Chatbox AI (no points are used); a failure keeps the last list and says why. */
-    suspend fun loadChatboxModels() {
-        val call = chatboxModelsCall ?: return
-        if (_chatboxModels.value.loading) return
-        _chatboxModels.value = _chatboxModels.value.copy(loading = true, problem = null)
-        val result = try { call() } catch (e: kotlinx.coroutines.CancellationException) {
-            _chatboxModels.value = _chatboxModels.value.copy(loading = false); throw e
-        } catch (e: Exception) {
-            // A call that throws (a broken connection) is said like a failed answer, and the list can be asked again.
-            AiResult.Failed("error", e.message ?: e::class.simpleName ?: "error")
-        }
-        _chatboxModels.value = when (result) {
-            is AiResult.Ok -> ChatboxModelList(result.value)
-            is AiResult.Failed -> _chatboxModels.value.copy(loading = false, problem = result.msg)
-            is AiResult.RateLimited -> _chatboxModels.value.copy(loading = false, problem = result.message.ifBlank { UiText.KEY_RATE_LIMIT.text(language()) })
-            is AiResult.Deferred -> _chatboxModels.value.copy(loading = false, problem = result.instruction)
-        }
-    }
-
-    /** The Chatbox AI model for text calls; blank = the models.json chain. */
-    fun setChatboxTextModel(id: String) = change { it.copy(chatboxTextModel = id.trim()) }
-
-    /** The Chatbox AI model for Transcribe; blank = the models.json chain. */
-    fun setChatboxTranscribeModel(id: String) = change { it.copy(chatboxTranscribeModel = id.trim()) }
-
-    /** `low` / `medium` / `high`, or blank = no `reasoning_effort` sent. */
-    fun setChatboxEffort(effort: String) = change { it.copy(chatboxEffort = effort.trim().lowercase()) }
-
-    suspend fun testChatboxKey() = runDiagnostic(UiText.JOB_TEST_CHATBOX_KEY) {
-        val call = testChatboxCall ?: return@runDiagnostic
-        keyResult(call())
-    }
 
     /** Tests the first saved Gemini key (key 1, else the next saved one); nothing is sent when no key is saved. */
     suspend fun testKey() {
@@ -400,10 +333,7 @@ class SettingsModel(
     private fun snapshot(message: String?, notice: UiNotice? = null): SettingsUiState {
         val s = settings.state.value
         val key = secrets.get(SecretNames.GEMINI_API_KEY)
-        val chatbox = secrets.get(SecretNames.CHATBOX_LICENSE_KEY)
         return SettingsUiState(
-            chatboxKeyState = chatbox.toKeyState(),
-            maskedChatboxKey = chatbox.getOrNull()?.takeIf { it.isNotBlank() }?.let { "••••" + it.takeLast(4) },
             settings = s,
             keyState = key.toKeyState(),
             maskedKey = key.getOrNull()?.takeIf { it.isNotBlank() }?.let { "••••" + it.takeLast(4) },

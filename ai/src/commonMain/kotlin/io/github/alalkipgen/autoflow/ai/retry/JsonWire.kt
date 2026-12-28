@@ -5,8 +5,8 @@ import io.github.alalkipgen.autoflow.ai.config.WatchThinking
 import kotlinx.serialization.json.JsonElement
 
 /**
- * One structured-JSON request shape of a model service: Gemini `generateContent` or an OpenAI-compatible chat
- * completion (Chatbox AI). The text and transcribe providers keep their prompts and answer checks and only swap the wire.
+ * One structured-JSON request shape of a model service (Gemini `generateContent`). The text and transcribe providers
+ * build their prompts and check answers; the wire builds and sends the request.
  */
 interface JsonWire {
     /** What a call without a key fails with, e.g. "Add a Gemini API key in Settings". */

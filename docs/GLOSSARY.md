@@ -186,9 +186,6 @@ feature gets its name here first.
 | Gemini keys | Up to five Gemini API keys used in order, each kept inside its own limits; a long per-minute wait goes to the next free key, and a key still cooling after a per-minute 429 is passed over while another key may ask | `GeminiKeys` |
 | Saved Gemini marks | The day's daily limit, no free quota and spent marks and refused keys, kept across restarts by a 16-hex print of each key (never the key) | `GeminiMarksStore` |
 | Remote model config | Reads the repository's `config/models.json` once a day, checked by schema and host list (each link read as the HTTP client reads it) | `RemoteModelConfig` |
-| Chatbox AI | A Chatbox AI key as a second service for text and transcription; model and effort in Settings | `ChatCompletionsWire` |
-| Cannot hear audio | A Chatbox AI model that answers "does not support audio": the next model transcribes, and it goes last in the Transcribe chain for the session — never in the text chain | `RetiredModels.NO_AUDIO` |
-| Refused extras | The effort or JSON mode a Chatbox AI model refused this session: left out of its next requests, so it is asked once | `ChatCompletionsWire.refusedExtras` |
 | Manual AI | Copy the request, paste the answer: any text step without an API call | `ManualRun`, `ManualTextProvider` |
 | Prompt set | The one prompt set (v2) for Recap script, Dubbing and Subtitles translation, in our own words | `PromptsV2` |
 | Prompt cache order | Prompts keep what a run shares first; every run logs the tokens read from cache | `AiResult.cachedTokens` |
@@ -216,7 +213,7 @@ feature gets its name here first.
 | Job cards | Each AI job also shows on its own project page | `JobRunCard` |
 | Settings | Keys, voices, models, language and Diagnostics | `SettingsScreen` |
 | Self-test | Settings → Self-test: runs the bundled ffmpeg (or Media3) on the phone and writes a report | `SelfTestRunner`, `SelfTestReport` |
-| Check everything | One button that checks every saved key, the Gemini voice, Chatbox AI Transcribe with sound (when picked, also when it is the text model), Edge token, models, model files and storage | `CheckEverything` |
+| Check everything | One button that checks every saved Gemini key, the Gemini voice, Edge token, models, model files and storage | `CheckEverything` |
 | Diagnostic report | A report without keys, to find a problem quickly | `DiagnosticReport` |
 | Crash log | On the computer, an error nothing caught is saved to `logs/crash-<time>.txt` in the app folder (newest 10 kept) | `CrashLog` |
 | Update notice | Reads the Download Page's `latest.json` once a day and shows a newer version on Home | `UpdateCheck` |
@@ -360,7 +357,7 @@ since been merged into the docs listed in [README.md](../README.md) and under Ol
 | `D-86`, `D-90` | Edge TTS instead of Azure; the rotating token | Edge voices |
 | `D-87` | DubMixer mixes in stems of 50 cues | Dub mix |
 | `D-91` | Burned subtitles fit the frame | Subtitle fit |
-| `D-93`, `D-109` | Chatbox AI; its model and effort in Settings | Chatbox AI |
+| `D-93`, `D-109` | A second cloud AI service and its model settings | Removed |
 | `D-95` | Every tool has a preview before its render | Preview before render |
 | `D-96` | Render package | Render package |
 | `D-98` | Phosphor icons in the repository | App icons |
@@ -545,7 +542,7 @@ since been merged into the docs listed in [README.md](../README.md) and under Ol
 | `D-3`, `D-3a`, `D-3b` | Dubbing Export and its mix | Dub mix |
 | `F-2` | Job cards | Job cards |
 | `F-3` | Edge pace | Edge voices |
-| `F-4` | Chatbox AI | Chatbox AI |
+| `F-4` | A second cloud AI service | Removed |
 | `F-5` | Live preview plays the voice | Live preview |
 | `F-6` | Every tool has a preview | Preview before render |
 | `F-7` | Render package | Render package |

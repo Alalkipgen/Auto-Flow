@@ -71,7 +71,7 @@ class SubtitleTranslateJob(
 
     val available: Boolean get() = translator != null
 
-    /** Who translates now ("Gemini", "Chatbox AI", …). */
+    /** Who translates now ("Gemini" or "Manual AI"). */
     val service: String get() = translator?.service ?: io.github.alalkipgen.autoflow.ai.registry.Engine.GEMINI.label
 
     /** The lines of the current version that Translate would send; null without a saved version. */

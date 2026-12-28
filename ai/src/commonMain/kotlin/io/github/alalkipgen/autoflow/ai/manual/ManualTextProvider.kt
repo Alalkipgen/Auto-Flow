@@ -4,11 +4,11 @@ import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.JsonSchema
 import io.github.alalkipgen.autoflow.ai.TextProvider
 import io.github.alalkipgen.autoflow.ai.Usage
-import io.github.alalkipgen.autoflow.ai.chatbox.ChatCompletionsWire
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 
 /**
@@ -54,7 +54,7 @@ class ManualDesk {
     /** A pasted answer for [pending]: kept when it is one JSON value — as is, in a ```json fence, or with talk around it. */
     fun paste(text: String): Paste {
         val request = _pending.value ?: return Paste.NothingAsked
-        val value = ChatCompletionsWire.jsonIn(text) ?: return Paste.NotJson
+        val value = jsonIn(text) ?: return Paste.NotJson
         answers.update { it + (request to value) }
         _pending.compareAndSet(request, null)
         return Paste.Saved(value)
@@ -77,8 +77,28 @@ class ManualDesk {
     }
 
     companion object {
-        /** What the user copies: the system text (if any), the prompt and the schema note, as the Chatbox wire sends them. */
+        /** What the user copies: the system text (if any), the prompt and the schema note. */
         fun request(prompt: String, schema: JsonSchema, system: String?): String =
-            (if (system.isNullOrBlank()) "" else system + "\n\n") + prompt + ChatCompletionsWire.SCHEMA_NOTE + schema.json
+            (if (system.isNullOrBlank()) "" else system + "\n\n") + prompt + SCHEMA_NOTE + schema.json
+
+        private const val SCHEMA_NOTE = "\n\nAnswer with only one JSON value (no markdown, no other text) that matches this JSON Schema:\n"
+
+        /** The JSON in a pasted answer: as is, inside a ```json fence, or from the first `{`/`[` to the last `}`/`]`. */
+        private fun jsonIn(text: String): JsonElement? {
+            val t = text.trim()
+            parse(t)?.let { return it }
+            FENCE.find(t)?.groupValues?.get(1)?.let { inner -> parse(inner.trim())?.let { return it } }
+            val open = t.indexOfFirst { it == '{' || it == '[' }
+            val close = t.indexOfLast { it == '}' || it == ']' }
+            return if (open in 0 until close) parse(t.substring(open, close + 1)) else null
+        }
+
+        private fun parse(text: String): JsonElement? = try {
+            Json.parseToJsonElement(text)
+        } catch (e: IllegalArgumentException) { // includes SerializationException
+            null
+        }
+
+        private val FENCE = Regex("```(?:json)?\\s*([\\s\\S]*?)```", RegexOption.IGNORE_CASE)
     }
 }

@@ -13,8 +13,6 @@ import io.github.alalkipgen.autoflow.ai.TranscriptSegment
 import io.github.alalkipgen.autoflow.ai.TtsCapabilities
 import io.github.alalkipgen.autoflow.ai.TtsProvider
 import io.github.alalkipgen.autoflow.ai.VoiceRef
-import io.github.alalkipgen.autoflow.ai.chatbox.ChatCompletionsWire
-import io.github.alalkipgen.autoflow.ai.codec.Wav
 import io.github.alalkipgen.autoflow.ai.config.ImageMode
 import io.github.alalkipgen.autoflow.ai.config.ModelCapability
 import io.github.alalkipgen.autoflow.ai.config.ModelConfig
@@ -70,32 +68,13 @@ interface AiHost {
     /** The on-device voice [id] (a `tts` model of `onDevice`), loaded; null until its files are downloaded or in a build without them. */
     fun onDeviceVoice(id: String): io.github.alalkipgen.autoflow.core.ondevice.OnDeviceVoice? = null
 
-    /**
-     * The service for text calls (Script, Translate, Shorten, Storyboard): [AiService.GEMINI],
-     * [AiService.CHATBOX] or [AiService.MANUAL] (always offered).
-     */
+    /** The service for text calls (Script, Translate, Shorten, Storyboard): [AiService.GEMINI] or [AiService.MANUAL] (always offered). */
     fun textService(): String = AiService.GEMINI
-
-    /** The service for Transcribe (audio in the request). */
-    fun transcribeService(): String = AiService.GEMINI
-
-    /** The Chatbox AI license key from SecureStorage; null or blank when not set. Never logged or persisted by :ai. */
-    suspend fun chatboxKey(): String? = null
-
-    /** The Chatbox AI model picked in Settings for text calls, tried before `chatbox.text`; null = none picked. */
-    fun chatboxTextModel(): String? = null
-
-    /** The Chatbox AI model picked for Transcribe (it must take audio), tried before `chatbox.transcribe`. */
-    fun chatboxTranscribeModel(): String? = null
-
-    /** Chatbox AI `reasoning_effort` (`low` / `medium` / `high`); null = none sent (the model's own). */
-    fun chatboxEffort(): String? = null
 }
 
-/** Settings values of [AiHost.textService] / [AiHost.transcribeService]; anything else means Gemini. */
+/** Settings values of [AiHost.textService]; anything else means Gemini. */
 object AiService {
     const val GEMINI = "gemini"
-    const val CHATBOX = "chatbox"
     /** Text by copy and paste with any chatbot ([ManualTextProvider]); never for Transcribe. */
     const val MANUAL = "manual"
 }
@@ -105,8 +84,7 @@ object AiService {
  * restarting. Real = [GeminiTextProvider] + [ManualImageProvider] + [GeminiTranscribeProvider] (audio input on the
  * text models) + [GeminiTtsProvider], or [EdgeTtsProvider] when the voice lock names the Edge model, or
  * [io.github.alalkipgen.autoflow.ai.ondevice.OnDeviceTtsProvider] when it names an on-device voice.
- * Text and Transcribe go to Chatbox AI instead when Settings chooses it: the same prompts as OpenAI-compatible
- * chat completions. The HTTP client is created on first real call.
+ * The HTTP client is created on first real call.
  */
 class ProviderRegistry(
     private val host: AiHost,
@@ -123,19 +101,7 @@ class ProviderRegistry(
     /** Text models that answered "not found" this session go last in every Gemini text chain. */
     val retired = RetiredModels()
 
-    /**
-     * The same for the Chatbox AI text chain: a model id Chatbox AI does not offer (or not in the plan) says nothing about
-     * Gemini's model of that name, and the other way round.
-     */
-    val chatboxTextRetired = RetiredModels()
-
-    /**
-     * The Chatbox AI Transcribe chain's own set: a model that "does not support audio" goes last here only, so a
-     * Transcribe call (or Check everything's audio check) never moves the user's text model.
-     */
-    val chatboxTranscribeRetired = RetiredModels()
-
-    /** The Gemini keys every Gemini chain and the File API use, each inside its own limits (never Chatbox AI). */
+    /** The Gemini keys every Gemini chain and the File API use, each inside its own limits. */
     val geminiKeys = GeminiKeys({ host.apiKeys() }, store = marks)
 
     /** The key a Gemini call goes with: the pinned one (Watch's upload), else the one the work is on now. */
@@ -169,15 +135,6 @@ class ProviderRegistry(
             ModelChain(usage = usage, keys = geminiKeys),
         )
     }
-    private val chatboxWire by lazy { ChatCompletionsWire(http.value, config.chatbox.baseUrl, effort = { host.chatboxEffort() }) }
-    private val chatboxText by lazy {
-        GeminiTextProvider(http.value, { host.chatboxKey() }, config.chatbox.text, ModelChain(retired = chatboxTextRetired), wire = chatboxWire,
-            picked = { host.chatboxTextModel() })
-    }
-    private val chatboxTranscribe by lazy {
-        GeminiTranscribeProvider(http.value, { host.chatboxKey() }, config.chatbox.transcribeModels, ModelChain(retired = chatboxTranscribeRetired), wire = chatboxWire,
-            picked = { host.chatboxTranscribeModel() })
-    }
     private val edgeTts by lazy { EdgeTtsProvider(config.tts.edge, edgeSocket.value, host::mp3ToWav) }
     private val onDeviceTts by lazy { io.github.alalkipgen.autoflow.ai.ondevice.OnDeviceTtsProvider(host::onDeviceVoice) }
     private val manualImage = ManualImageProvider(host::copyToClipboard, host::openUrl, config.image.manualUrl)
@@ -194,19 +151,11 @@ class ProviderRegistry(
     }
 
     /**
-     * The service chosen in Settings; Chatbox AI calls are not counted in Gemini's daily usage, and
-     * Manual sends nothing at all. A run started with Manual on its confirm card ([manual]) asks the desk.
+     * The service chosen in Settings; Manual sends nothing at all. A run started with Manual on its confirm card
+     * ([manual]) asks the desk.
      */
-    private fun textNow(manual: Boolean): TextProvider = when (router.engine(AiTask.TEXT)) {
-        Engine.CHATBOX -> if (manual) manualText else chatboxText
-        Engine.MANUAL -> manualText
-        else -> if (manual) manualText else gemini
-    }
-
-    private fun transcribeNow(): TranscribeProvider = when (router.engine(AiTask.TRANSCRIBE)) {
-        Engine.CHATBOX -> chatboxTranscribe
-        else -> geminiTranscribe
-    }
+    private fun textNow(manual: Boolean): TextProvider =
+        if (manual || router.engine(AiTask.TEXT) == Engine.MANUAL) manualText else gemini
 
     val image: ImageProvider = object : ImageProvider {
         override suspend fun image(prompt: String, ratio: Ratio, refImages: List<ByteArray>): AiResult<ByteArray> =
@@ -235,15 +184,15 @@ class ProviderRegistry(
         override val service: String get() = router.engine(AiTask.TRANSCRIBE).label
 
         override suspend fun transcribe(audio: ByteArray, lang: String, mime: String, lines: List<String>): AiResult<Transcript> =
-            transcribeNow().transcribe(audio, lang, mime, lines)
+            geminiTranscribe.transcribe(audio, lang, mime, lines)
 
         override suspend fun transcribeScenes(audio: ByteArray, mime: String, scenes: List<SceneSpan>, lang: String?): AiResult<List<List<TranscriptSegment>>> =
-            transcribeNow().transcribeScenes(audio, mime, scenes, lang)
+            geminiTranscribe.transcribeScenes(audio, mime, scenes, lang)
 
         override suspend fun readClips(clips: List<ReadClip>, lang: String, note: String?): AiResult<JsonElement> =
-            transcribeNow().readClips(clips, lang, note)
+            geminiTranscribe.readClips(clips, lang, note)
 
-        override suspend fun speakerLines(request: SpeakerRequest): AiResult<JsonElement> = transcribeNow().speakerLines(request)
+        override suspend fun speakerLines(request: SpeakerRequest): AiResult<JsonElement> = geminiTranscribe.speakerLines(request)
     }
 
     private val geminiWatch by lazy {
@@ -255,7 +204,7 @@ class ProviderRegistry(
 
     /**
      * Watch Mode: always Gemini with the Gemini key — an uploaded file is tied to the key that uploaded it and
-     * only Gemini's wire reads one, so Settings' text / transcription service does not apply.
+     * only Gemini's wire reads one, so Settings' text service does not apply.
      */
     val watch: WatchProvider = object : WatchProvider {
         override suspend fun watch(video: WirePart.FileRef, prompt: String, schema: JsonSchema, system: String?): AiResult<JsonElement> =
@@ -271,7 +220,7 @@ class ProviderRegistry(
     /**
      * Read burned-in subtitles: Gemini with the Gemini key, the models and thinking levels of the bench that
      * passed (`text.candidates`, `watch.thinking`, the service's own picture resolution) — a picture request,
-     * so Settings' text service (Chatbox AI, Manual) does not apply.
+     * so Settings' text service (Manual) does not apply.
      */
     val ocr: io.github.alalkipgen.autoflow.ai.ocr.OcrProvider = object : io.github.alalkipgen.autoflow.ai.ocr.OcrProvider {
         override suspend fun readStrips(sheet: ByteArray, mime: String, rows: Int, ask: List<Int>, note: String?) =
@@ -309,33 +258,6 @@ class ProviderRegistry(
     }
 
     /**
-     * Settings → Chatbox AI "Test": one tiny request with the saved license key and the picked text model,
-     * else the first `chatbox.text` model.
-     */
-    suspend fun testChatboxKey(): AiResult<Unit> = when (val r = chatboxText.json(KEY_TEST_PROMPT, KEY_TEST_SCHEMA)) {
-        is AiResult.Ok -> AiResult.Ok(Unit, r.usage)
-        is AiResult.RateLimited -> r
-        is AiResult.Failed -> r
-        is AiResult.Deferred -> r
-    }
-
-    /**
-     * "Check everything" with Transcribe set to Chatbox AI: one second of silence (16 kHz WAV) to the picked Transcribe
-     * model, else the first `chatbox.transcribe` one — so the audio path is checked, not only the key. Ok = it answered;
-     * `usage.model` names the model that did.
-     */
-    suspend fun testChatboxTranscribe(): AiResult<Unit> =
-        when (val r = chatboxTranscribe.transcribe(Wav.pcm16Mono(ShortArray(TRANSCRIBE_TEST_RATE), TRANSCRIBE_TEST_RATE), "my")) {
-            is AiResult.Ok -> AiResult.Ok(Unit, r.usage)
-            is AiResult.RateLimited -> r
-            is AiResult.Failed -> r
-            is AiResult.Deferred -> r
-        }
-
-    /** Settings → Chatbox AI → Choose model: the chat models Chatbox AI offers now. */
-    suspend fun chatboxModels(): AiResult<List<String>> = chatboxWire.models(host.chatboxKey())
-
-    /**
      * Settings → "Test Gemini TTS": speaks [TTS_TEST_TEXT] with the Gemini TTS chain, whatever voice a
      * project picked. Ok = WAV bytes; `usage.model` names the model that answered.
      */
@@ -365,8 +287,6 @@ class ProviderRegistry(
         /** "Hello." */
         const val EDGE_TEST_TEXT = "မင်္ဂလာပါ။"
         const val TTS_TEST_STYLE = "calm, clear movie recap narrator"
-        /** One second of silence at this rate is the Chatbox AI Transcribe check's audio. */
-        const val TRANSCRIBE_TEST_RATE = 16_000
     }
 }
 
@@ -384,7 +304,7 @@ private val KEY_TEST_SCHEMA = JsonSchema(
 /**
  * Engine from the classpath (CIO on desktop, OkHttp on Android). [HttpTimeout] replaces the engines' short defaults.
  * Redirects are not followed ([redirects] = false, the AI calls): Ktor drops only `Authorization` when a redirect goes to
- * another host and keeps `x-goog-api-key`, and no Gemini, File API or Chatbox AI call is ever redirected, so a 3xx fails
+ * another host and keeps `x-goog-api-key`, and no Gemini or File API call is ever redirected, so a 3xx fails
  * with its status. A plain public download that sends nothing of ours ([KtorWebGet][io.github.alalkipgen.autoflow.ai.config.KtorWebGet]) follows them.
  */
 fun defaultAiHttpClient(redirects: Boolean = false): HttpClient = HttpClient { aiDefaults(redirects) }

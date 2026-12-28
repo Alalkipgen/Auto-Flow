@@ -75,8 +75,7 @@ data class EvalOutput(val item: String, val task: EvalTask, val units: List<Eval
  * with the app's own generator and translator (in that order, so a token cap or a busy spell cuts every arm at the same
  * place); a busy answer is asked again after [busyWaitMs] (then twice that) before it counts as [EvalOutput.busy]. The
  * gate is a machine check only (lint, IDs, names, numbers); the first prompt eval's meaning-drift audit is gone, so the arms × three
- * runs fit one live run's token cap. Any [TextProvider]: Gemini (and its Chatbox fallback) in [PromptEvalLiveTest], a
- * fake in [PromptEvalTest].
+ * runs fit one live run's token cap. Any [TextProvider]: Gemini in [PromptEvalLiveTest], a fake in [PromptEvalTest].
  */
 class PromptEval(private val text: (EvalArm) -> TextProvider, private val v2: PromptsV2, private val busyRetries: Int = 2,
     private val busyWaitMs: Long = 30_000) {

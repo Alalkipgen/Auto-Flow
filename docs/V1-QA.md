@@ -18,7 +18,7 @@ install, speed, memory, touch, files and the device's own players.
 | Linux `.deb` / SHA-256 | `autoflow_1.2.0_amd64.deb` + `.sha256` (the `linux-deb` job installs, launches and removes it first) |
 | Phone / Android version / RAM / font scale | owner |
 | PC / OS / CPU / RAM / VLC version | owner |
-| Gemini key / Chatbox key used | owner (which key; never the key itself) |
+| Gemini key used | owner (which key; never the key itself) |
 
 Rules: install **over** the previous build (never uninstall or clear data — projects must survive the
 update); an APK signed with another key is BLOCKED-SIGNING, not a substitute. Use a disposable or
@@ -126,7 +126,7 @@ do not block a release.
 | 8.22 | Quick run in the background | Start Quick Dub, then switch apps until Speak ends | The run waits before the dubbed video; the notification names it and opens the project, where Continue goes on |
 | 8.23 | Computer render | A long render with the window minimised, the screen locked, then sleep and wake | The render goes on after wake and is saved; it does not end as timed out |
 | 8.24 | Multiple Gemini keys | Save two keys from different accounts in Settings → API keys; run Watch the video and a long Translate until the first key answers 429; then save a wrong key as key 3 | Each key's Today count goes up; at key 1's daily limit the work goes on with key 2 (Watch pauses first and says it uploads the video again with key 2, with its size); the wrong key is marked Not accepted and skipped; no key shows in the log or the diagnostic report |
-| 8.25 | One API keys row | In Settings → API keys, remove Key 1 while Key 2 stays; then, with no Gemini key, save only the Chatbox AI key | With Key 2 only, the card and row chips stay Saved, Test (it uses Key 2) and Test TTS work, and the next Add key fills Key 1; with the Chatbox AI key only, the API keys row says Saved and the Gemini API keys card Not saved |
+| 8.25 | One API keys row | In Settings → API keys, remove Key 1 while Key 2 stays; then remove Key 2 too | With Key 2 only, the card and row chips stay Saved, Test (it uses Key 2) and Test TTS work, and the next Add key fills Key 1; with no key, the row and card say Not saved |
 
 ## 9. Sign-off
 
