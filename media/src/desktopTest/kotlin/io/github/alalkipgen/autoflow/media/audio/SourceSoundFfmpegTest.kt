@@ -2,8 +2,10 @@ package io.github.alalkipgen.autoflow.media.audio
 
 import io.github.alalkipgen.autoflow.core.recap.AudioChunk
 import io.github.alalkipgen.autoflow.core.recap.ChunkScene
+import io.github.alalkipgen.autoflow.core.config.ToolsConfig
 import io.github.alalkipgen.autoflow.media.probe.MediaProbe
 import io.github.alalkipgen.autoflow.media.render.DubPicture
+import io.github.alalkipgen.autoflow.media.render.LocalFs
 import io.github.alalkipgen.autoflow.media.render.MediaTaskJob
 import io.github.alalkipgen.autoflow.media.render.ProcessTools
 import io.github.alalkipgen.autoflow.media.render.RealFfmpeg
@@ -25,7 +27,8 @@ import kotlinx.coroutines.runBlocking
  * finds the lead, and the Dub mix and its export, Add on top, Save the sound only, the cleaning's Before, and the
  * transcription PCM and scene sound all put the click at 0.30 s ±10 ms (a seek moves it by exactly the seek). An
  * MPEG-TS video with late sound, rewrapped as Matroska (its sound copied, or Blu-ray PCM as FLAC), keeps the same lead.
- * Sound in package: the 16 kHz FLAC read with lead 0 gives the same click and pauses as the video read with its lead.
+ * Sound in package: the 16 kHz FLAC read with lead 0 gives the same click and pauses as the video read with its lead,
+ * also from an MPEG-TS video (late sound rewrapped as the app does first) and a variable frame rate one.
  */
 class SourceSoundFfmpegTest {
     @Test fun soundThatStartsLateIsPaddedToThePicture() = check("late", soundAfterPictureMs = 278)
@@ -36,6 +39,83 @@ class SourceSoundFfmpegTest {
 
     @Test fun bluRayPcmInMpegTsIsRewrappedWithFlac() =
         rewrap("bluray", listOf("-c:a", "pcm_bluray", "-ac", "2", "-mpegts_m2ts_mode", "1"), copies = false)
+
+    @Test fun thePackageSoundOfAnMpegTsVideoKeepsItsSpeechAndPauses() = packaged("ts", container = "ts", soundAfterPictureMs = 0)
+
+    @Test fun thePackageSoundOfARewrappedMpegTsKeepsItsSpeechAndPauses() = packaged("ts-late", container = "ts", soundAfterPictureMs = 278)
+
+    @Test fun thePackageSoundOfAVariableFrameRateVideoKeepsItsSpeechAndPauses() =
+        packaged("vfr", container = "mp4", soundAfterPictureMs = 278)
+
+    /**
+     * A 5 s video with three bursts of speech-like tone and pauses between them: the package sound (lead 0) starts its
+     * speech within 1 ms of the video read with its lead, and [PauseFinder] finds the same pauses within one frame.
+     * A TS with late sound is rewrapped first, as the app does before it reads one.
+     */
+    private fun packaged(name: String, container: String, soundAfterPictureMs: Long) {
+        val (ffmpeg, ffprobe) = RealFfmpeg.orSkip("SourceSoundFfmpegTest") ?: return
+        val dir = RealFfmpeg.tempDir("source-package-$name")
+        try {
+            val vfr = container == "mp4"
+            // VFR: 30 fps for the first second, then only every 4th and 7th frame, like a phone in poor light.
+            val frames = if (vfr) listOf("-vf", "select='lt(n,30)+not(mod(n,4))+not(mod(n,7))'", "-fps_mode", "vfr") else emptyList()
+            RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i", "testsrc=s=64x36:r=30:d=5") +
+                frames + listOf("-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "pic.mp4"), dir)
+            RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-f", "lavfi", "-i",
+                "aevalsrc='0.5*sin(2*PI*220*t)*(between(t,0.5,1.4)+between(t,2.2,3.0)+between(t,3.9,4.6))':s=48000:d=5", "snd.wav"), dir)
+            val shift = if (soundAfterPictureMs > 0) listOf("-itsoffset", RenderCompiler.sec(soundAfterPictureMs)) else emptyList()
+            val file = if (vfr) "v.mp4" else "v.ts"
+            RealFfmpeg.ok(listOf(ffmpeg, "-hide_banner", "-y", "-nostdin", "-i", "pic.mp4") + shift + listOf("-i", "snd.wav",
+                "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-t", "5") +
+                (if (vfr) emptyList() else listOf("-f", "mpegts")) + file, dir)
+            fun probe(path: String) = runBlocking {
+                assertIs<MediaProbe.Result.Ok>(MediaProbe(ProcessTools(), ffprobe).probe(File(dir, path).path, dir.path)).info
+            }
+            if (vfr) {
+                val rates = RealFfmpeg.run(listOf(ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries",
+                    "stream=r_frame_rate,avg_frame_rate", "-of", "csv=p=0", file), dir).second.trim().split(',')
+                assertTrue(rates.size == 2 && rates[0] != rates[1], "a variable frame rate video: $rates")
+            }
+            val video = if (!vfr && soundAfterPictureMs != 0L) {
+                assertTrue(SourceSound.needsRewrap(probe(file).container))
+                RealFfmpeg.ok(listOf(ffmpeg) + SourceSound.rewrapArgs(file, "movie.mkv", flac = false), dir)
+                "movie.mkv"
+            } else file
+            val info = probe(video)
+            if (video == "v.ts") assertEquals("mpegts", info.container)
+            val lead = info.audioLeadMs
+            assertTrue(abs(lead - soundAfterPictureMs) <= 30, "the probe's lead $lead ≈ $soundAfterPictureMs")
+
+            RealFfmpeg.ok(listOf(ffmpeg) + SourceSound.packageArgs(video, "sound.flac", lead), dir)
+            RealFfmpeg.ok(listOf(ffmpeg) + SpanPcm.args(video, "video.pcm", 0, 5_000, SpanPcm.RATE, lead), dir)
+            RealFfmpeg.ok(listOf(ffmpeg) + SpanPcm.args("sound.flac", "sound.pcm", 0, 5_000, SpanPcm.RATE), dir)
+            fun speechStartMs(pcm: String) = s16(File(dir, pcm).readBytes()).indexOfFirst { abs(it) > 0.25f }
+                .also { assertTrue(it >= 0, "$pcm: no speech") } * 1000.0 / SpanPcm.RATE
+            val fromVideo = speechStartMs("video.pcm")
+            val fromSound = speechStartMs("sound.pcm")
+            assertTrue(abs(fromVideo - (500 + soundAfterPictureMs)) <= 30, "the video's speech starts at $fromVideo ms")
+            assertTrue(abs(fromVideo - fromSound) <= 1.0, "speech starts at $fromSound ms in the sound file, $fromVideo ms in the video")
+
+            val finder = PauseFinder(ProcessTools(), ffmpeg, LocalFs())
+            for (mode in listOf(ToolsConfig.Silence.FIXED, ToolsConfig.Silence.ADAPTIVE)) {
+                fun pauses(input: String, leadMs: Long) = runBlocking {
+                    finder.find(File(dir, input).path, dir.path, dir.path, 60_000, ToolsConfig.Silence(mode), -35, 400, leadMs)
+                        ?: fail("$mode: no pauses read from $input")
+                }.pauses
+                val ofVideo = pauses(video, lead)
+                val ofSound = pauses("sound.flac", 0)
+                assertTrue(ofVideo.size >= 2, "$mode: both pauses between the bursts: $ofVideo")
+                assertEquals(ofVideo.size, ofSound.size, "$mode: $ofVideo from the video, $ofSound from the sound file")
+                ofVideo.zip(ofSound).forEach { (v, f) ->
+                    val frame = 1.0 / 30
+                    assertTrue(abs(v.start - f.start) <= frame && abs((v.end ?: 5.0) - (f.end ?: 5.0)) <= frame,
+                        "$mode: pause $f from the sound file, $v from the video")
+                }
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 
     /** A TS (named `.mp4`, as phones and recorders save them) whose sound starts 0.278 s after its picture. */
     private fun rewrap(name: String, sound: List<String>, copies: Boolean) {
