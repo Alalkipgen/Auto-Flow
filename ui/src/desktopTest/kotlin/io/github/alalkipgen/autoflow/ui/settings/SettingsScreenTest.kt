@@ -178,22 +178,6 @@ class SettingsScreenTest {
         assertEquals(listOf(2), slots)
     }
 
-    /** With Chatbox AI offered, its key alone marks the API keys row Saved; the Gemini card still says Not saved. */
-    @Test
-    fun chatboxKeyAloneMarksTheApiKeysRowSaved() = runComposeUiTest {
-        val json = """{"text": {"candidates": ["text-a"]}, "chatbox": {"baseUrl": "https://ai.chatboxai.app/v1", "text": ["gemini-2.5-flash"]}}"""
-        secrets.values[SecretNames.CHATBOX_LICENSE_KEY] = "LIC-abcd-1234"
-        val m = SettingsModel(settings, secrets, ProviderStatusModel(settings, secrets), UsageCounter(fs, "/a/usage.json"),
-            loadModelConfig(fs, null) { json }, tools, FakePicker(), { PlatformResult.Ok(Unit) },
-            { AiResult.Ok(Unit, Usage(model = "gemini-x", latencyMs = 1)) },
-            testChatboxCall = { AiResult.Ok(Unit) })
-        setContent { SettingsScreen(m) }
-        onNodeWithTag("api-keys-chip").assertTextEquals(UiText.V3_SAVED.en)
-        open("gemini")
-        onNodeWithTag("gemini-key-chip").performScrollTo().assertTextEquals(UiText.KEY_NOT_SAVED_SHORT.en)
-        onNodeWithTag("chatbox-key-chip").performScrollTo().assertTextEquals(UiText.V3_SAVED.en)
-    }
-
     /** Five Gemini keys saved: the field gives way to the line saying to remove one first. */
     @Test
     fun fiveKeysHideTheField() = runComposeUiTest {
@@ -206,97 +190,19 @@ class SettingsScreenTest {
         onNodeWithTag("more-keys-full").performScrollTo().assertIsDisplayed()
     }
 
-    /** Chatbox AI's license key under the Gemini API keys card; its chips choose who answers text and Transcribe. */
+    /** Under the keys card, the text service is Gemini or Manual AI. */
     @Test
-    fun chatboxKeyAndServiceChips() = runComposeUiTest {
-        val json = """{"text": {"candidates": ["text-a"]}, "chatbox": {"baseUrl": "https://ai.chatboxai.app/v1", "text": ["gemini-2.5-flash"]}}"""
-        val m = SettingsModel(settings, secrets, ProviderStatusModel(settings, secrets), UsageCounter(fs, "/a/usage.json"),
-            loadModelConfig(fs, null) { json }, tools, FakePicker(), { PlatformResult.Ok(Unit) },
-            { AiResult.Ok(Unit, Usage(model = "gemini-x", latencyMs = 1)) },
-            testChatboxCall = { AiResult.Ok(Unit, Usage(model = "gemini-2.5-flash", latencyMs = 1)) })
-        setContent { SettingsScreen(m) }
+    fun theTextServiceIsGeminiOrManualAi() = runComposeUiTest {
+        setContent { SettingsScreen(model) }
         open("gemini")
-        onNodeWithContentDescription(UiText.CHATBOX_KEY_NOT_SAVED.en).performScrollTo().assertIsDisplayed()
-        onNodeWithTag("text-service-chatbox").assertIsNotEnabled()
-        onNodeWithTag("chatbox-key-test").assertIsNotEnabled()
-        onNodeWithContentDescription(UiText.CHATBOX_KEY_PASTE.en).performScrollTo().performTextInput("LIC-abcd-1234")
-        onNodeWithTag("chatbox-key-save").performScrollTo().assertIsDisplayed().performMouseInput { click() }
+        onNodeWithTag("text-service-manual").performScrollTo().performMouseInput { click() }
         waitForIdle()
-        assertEquals("LIC-abcd-1234", secrets.values[SecretNames.CHATBOX_LICENSE_KEY])
-        assertEquals(null, secrets.values[SecretNames.GEMINI_API_KEY])
-        onNodeWithContentDescription("Chatbox AI license key: saved ••••1234").assertExists()
-        onNodeWithTag("chatbox-key-test").performScrollTo().assertIsEnabled().performMouseInput { click() }
+        assertEquals("manual", settings.state.value.textService)
+        onNodeWithTag("text-service-manual-hint").assertExists()
+        onNodeWithTag("text-service-gemini").performScrollTo().performMouseInput { click() }
         waitForIdle()
-        onNodeWithText("Key works (gemini-2.5-flash)").assertExists()
-        onNodeWithTag("text-service-chatbox").performScrollTo().assertIsEnabled().performMouseInput { click() }
-        onNodeWithTag("transcribe-service-chatbox").performScrollTo().performMouseInput { click() }
-        waitForIdle()
-        assertEquals("chatbox", settings.state.value.textService)
-        assertEquals("chatbox", settings.state.value.transcribeService)
-        onNodeWithTag("transcribe-service-gemini").performScrollTo().performMouseInput { click() }
-        waitForIdle()
-        assertEquals("gemini", settings.state.value.transcribeService)
-        onNodeWithTag("chatbox-key-remove").performScrollTo().performMouseInput { click() }
-        waitForIdle()
-        onNodeWithContentDescription(UiText.CHATBOX_KEY_NOT_SAVED.en).assertExists()
         assertEquals("gemini", settings.state.value.textService)
-    }
-
-    /** Chatbox AI's models come from its list (searchable); the text and Transcribe models and Effort are saved. */
-    @Test
-    fun chatboxModelIsPickedFromItsListAndEffortIsSaved() = runComposeUiTest {
-        val json = """{"text": {"candidates": ["text-a"]}, "chatbox": {"baseUrl": "https://ai.chatboxai.app/v1", "text": ["gemini-3.8-flash"], "transcribe": ["gemini-3.8-flash"]}}"""
-        var listed = 0
-        val m = SettingsModel(settings, secrets, ProviderStatusModel(settings, secrets), UsageCounter(fs, "/a/usage.json"),
-            loadModelConfig(fs, null) { json }, tools, FakePicker(), { PlatformResult.Ok(Unit) },
-            { AiResult.Ok(Unit, Usage(model = "gemini-x", latencyMs = 1)) },
-            testChatboxCall = { AiResult.Ok(Unit) },
-            chatboxModelsCall = { listed++; AiResult.Ok(listOf("gemini-3.8-flash", "gpt-6-luna", "claude-haiku-5-5", "claude-sonnet-5")) })
-        setContent { SettingsScreen(m) }
-        open("gemini")
-        // UI clean-up 5: where the list comes from and what the plan allows is behind the card's ⓘ.
-        val planRule = io.github.alalkipgen.autoflow.ui.i18n.My.breakSyllables(UiText.CHATBOX_MODEL_HINT.en)
-        onAllNodesWithText(planRule).assertCountEquals(0)
-        onNodeWithTag("chatbox-models-info").performScrollTo().performMouseInput { click() }
-        onNodeWithText(planRule).assertExists()
-        onNodeWithTag("info-close").performScrollTo().performMouseInput { click() }
-        onNodeWithTag("info-dialog").assertDoesNotExist()
-        onNodeWithTag("chatbox-text-model-value").performScrollTo().onChild().assertTextEquals("gemini-3.8-flash · default")
-        onNodeWithTag("chatbox-text-model").performScrollTo().performMouseInput { click() }
-        waitForIdle()
-        onNodeWithTag("chatbox-model-dialog").assertExists()
-        assertEquals(1, listed)
-        onNodeWithTag("chatbox-model-default").assertIsSelected()
-        onNodeWithContentDescription(UiText.CHATBOX_MODELS_FILTER.en).performTextInput("claude")
-        waitForIdle()
-        onNodeWithTag("chatbox-model-gpt-6-luna").assertDoesNotExist()
-        onNodeWithTag("chatbox-model-default").assertDoesNotExist()
-        onNodeWithTag("chatbox-model-claude-haiku-5-5").performScrollTo().performMouseInput { click() }
-        waitForIdle()
-        onNodeWithTag("chatbox-model-dialog").assertDoesNotExist()
-        assertEquals("claude-haiku-5-5", settings.state.value.chatboxTextModel)
-        onNodeWithTag("chatbox-text-model-value").onChild().assertTextEquals("claude-haiku-5-5")
-
-        onNodeWithTag("chatbox-transcribe-model").performScrollTo().performMouseInput { click() }
-        waitForIdle()
-        assertEquals(1, listed, "the list is read once")
-        onNodeWithTag("chatbox-model-gpt-6-luna").performScrollTo().performMouseInput { click() }
-        waitForIdle()
-        assertEquals("gpt-6-luna", settings.state.value.chatboxTranscribeModel)
-
-        onNodeWithTag("chatbox-text-model").performScrollTo().performMouseInput { click() }
-        waitForIdle()
-        onNodeWithTag("chatbox-model-claude-haiku-5-5").assertIsSelected()
-        onNodeWithTag("chatbox-model-default").performScrollTo().performMouseInput { click() }
-        waitForIdle()
-        assertEquals("", settings.state.value.chatboxTextModel)
-
-        onNodeWithTag("chatbox-effort-high").performScrollTo().performMouseInput { click() }
-        waitForIdle()
-        assertEquals("high", settings.state.value.chatboxEffort)
-        onNodeWithTag("chatbox-effort-default").performScrollTo().performMouseInput { click() }
-        waitForIdle()
-        assertEquals("", settings.state.value.chatboxEffort)
+        onNodeWithTag("text-service-manual-hint").assertDoesNotExist()
     }
 
     @Test

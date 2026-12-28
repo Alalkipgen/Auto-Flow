@@ -23,9 +23,6 @@ data class ModelGate(val task: EvalTask, val main: String, val lite: String, val
 
 /** `model-prompt-eval.md` and `outputs.json` (desktop test code only). */
 object PromptEvalReport {
-    /** The model that answered, without the route (`chatbox:gemini-3.5-flash` is gemini-3.5-flash). */
-    fun answered(o: EvalOutput): String = o.answeredBy.removePrefix(UsageLimitFallback.CHATBOX_PREFIX)
-
     private fun cellOf(o: EvalOutput) = EvalCell(o.item, o.task, o.run)
 
     private fun of(outputs: List<EvalOutput>, arm: EvalArm): Map<EvalCell, EvalOutput> =
@@ -36,7 +33,7 @@ object PromptEvalReport {
         val a = of(outputs, EvalArm(main)); val b = of(outputs, EvalArm(lite))
         return EvalTask.entries.map { task ->
             val all = outputs.filter { it.task == task && (it.model == main || it.model == lite) }.map(::cellOf).toSet()
-            val cells = a.keys.filter { c -> c.task == task && answered(a.getValue(c)) == main && b[c]?.let { answered(it) == lite } == true }
+            val cells = a.keys.filter { c -> c.task == task && a.getValue(c).answeredBy == main && b[c]?.answeredBy == lite }
             ModelGate(task, main, lite, cells.size, all.size - cells.size, mean(cells.map { score.score(items.getValue(it.item), a.getValue(it)) }),
                 mean(cells.map { score.score(items.getValue(it.item), b.getValue(it)) }))
         }
@@ -68,7 +65,7 @@ object PromptEvalReport {
             val ok = list.filter { !it.unanswered }
             val k = ok.flatMap { o -> score.kept(items.getValue(o.item), o).filterValues { !it }.keys }
             val r = ok.flatMap { score.lengthRatios(it) }
-            appendLine("| ${key.first.label} | ${key.second.name.lowercase()} | ${ok.size} | ${list.size - ok.size} | ${ok.count { answered(it) != it.model }} | " +
+            appendLine("| ${key.first.label} | ${key.second.name.lowercase()} | ${ok.size} | ${list.size - ok.size} | ${ok.count { it.answeredBy != it.model }} | " +
                 "${fmt(mean(ok.map { score.lintScore(it) }))} | ${fmt(mean(ok.map { score.score(items.getValue(it.item), it) }))} | ${ok.sumOf { score.lint(it).values.sum() }} | " +
                 "${k.count { it.startsWith("id:") }} | ${k.count { it.startsWith("name:") }} | ${k.count { it.startsWith("number:") }} | " +
                 "${if (r.isEmpty()) "—" else fmt(r.average())} | ${r.count { it > 1.0 }} |")

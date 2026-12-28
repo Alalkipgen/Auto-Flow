@@ -114,36 +114,17 @@ class PromptEvalTest {
         assertTrue(gates.all { it.cells == 0 && it.left == 5 && !it.decided && !it.liteWins }, gates.toString())
         assertTrue("$main (fewer than ${ModelGate.MIN_CELLS} cells)" in PromptEvalReport.markdown(set, busy, score, main, lite, "d", emptyList()))
 
-        // Through Chatbox: the same model still counts for the model gate, another one does not.
-        val viaChatbox = outputs.map { if (it.model == lite) it.copy(answeredBy = UsageLimitFallback.CHATBOX_PREFIX + lite) else it }
-        assertTrue(PromptEvalReport.modelGates(set, viaChatbox, score, main, lite).all { it.cells == 5 })
-        val other = outputs.map { if (it.model == lite) it.copy(answeredBy = UsageLimitFallback.CHATBOX_PREFIX + "gemini-3.8-flash") else it }
+        // An answer from another model (a fallback) is left out of the gate.
+        val other = outputs.map { if (it.model == lite) it.copy(answeredBy = "gemini-3.8-flash") else it }
         assertTrue(PromptEvalReport.modelGates(set, other, score, main, lite).all { it.cells == 0 })
     }
 
-    @Test fun theCapStopsRequestsAndTheFallbackTakesOverAtTheUsageLimit() = runBlocking {
+    @Test fun theCapStopsRequests() = runBlocking {
         val capped = CappedText(Fake(), cap = 100, pacer = null, outputGuess = 50)
         assertIs<AiResult.Ok<JsonElement>>(capped.json("""{"lines":[],"names":[]}""", JsonSchema(Json.parseToJsonElement("{}").jsonObject), "s"))
         assertEquals(15L, capped.spent, "the answer's own usage")
         assertEquals(AiResult.Failed("token_cap", "the token cap (100) is near"), capped.json("x".repeat(90), JsonSchema(Json.parseToJsonElement("{}").jsonObject), "s"))
         assertEquals(1 to 1, capped.requests to capped.refused)
         assertEquals(setOf("60000", "10:15", "3"), PromptEvalScore.numbers("၆၀,၀၀၀ နဲ့ 10:15၊ 3"))
-
-        val schema = JsonSchema(Json.parseToJsonElement("{}").jsonObject)
-        val limited = Fake(main, busyFirst = Int.MAX_VALUE)
-        val chatbox = Fake(main)
-        val fallback = UsageLimitFallback(limited, chatbox)
-        val r = assertIs<AiResult.Ok<JsonElement>>(fallback.json("""{"lines":[],"names":[]}""", schema, "s"))
-        assertEquals("chatbox:$main", r.usage!!.model)
-        assertTrue(fallback.switched)
-        fallback.json("""{"lines":[],"names":[]}""", schema, "s")
-        assertEquals(1 to 2, limited.calls to chatbox.calls, "after the limit every request goes to Chatbox")
-        assertIs<AiResult.RateLimited>(UsageLimitFallback(Fake(busyFirst = 1), null).json("{}", schema, "s"), "no Chatbox key: the limit as it was")
-        val failing = object : TextProvider {
-            override suspend fun json(prompt: String, schema: JsonSchema, system: String?) = AiResult.Failed("http_503", "down")
-        }
-        val stays = UsageLimitFallback(failing, chatbox)
-        assertEquals(AiResult.Failed("http_503", "down"), stays.json("{}", schema, "s"))
-        assertFalse(stays.switched, "only the usage limit switches")
     }
 }

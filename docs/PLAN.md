@@ -93,6 +93,8 @@ On `main`, not yet released (CHANGELOG, Unreleased).
   badge lit (DESIGN.md › Screens, Jobs).
 - **Drag caption on preview** works on Recap Style, between captions too, and the big Play, layer picking
   and Dubbing's hide boxes give way to its handle (specs/movie-recap.md, Captions; specs/dubbing.md).
+- **Gemini only**: the second cloud AI service is gone; saved choices move to Gemini and its saved key
+  is deleted. Manual AI is unchanged (ARCHITECTURE.md › AI).
 
 ## Timing work
 
@@ -135,8 +137,6 @@ The AI and API audit of 2026-12-10 is merged in its planned order (DECISIONS.md 
 - **Movie Recap Edge voices at their own pace** (#633): Speak all with an Edge lock at 20 a minute.
 - **Run budget on every paid run** (#634, #640): every paid card at Start and every long job before
   each part; a part that paused counts what it used.
-- **Chatbox AI routing** (#635): an audio refusal moves a model last in Transcribe only, a refused
-  extra is asked once a session, 422 is read like 400.
 - **Busy Gemini keys hand work on sooner** (#636): at most a minute on one key, a long wait goes to a
   free key, a Watch job switches off a refused or not-allowed key, the key test ends at a rate limit.
 - **Token counts and Gemini voice prices** (#637): every token of Transcribe and Gemini voices is
@@ -266,7 +266,7 @@ The former backlog: each item ended shipped, a choice or deleted (DECISIONS › 
 
 - **Edge voices are unofficial.** Microsoft may slow or refuse the free read-aloud service; the job
   says so and a Gemini voice still works.
-- **Model names change.** Gemini and Chatbox AI retire models; the app reads the repository's
+- **Model names change.** Gemini retires models; the app reads the repository's
   `config/models.json` once a day and moves a retired model last, so a fix is a config change.
 - **Free-tier limits.** Gemini's free quota can run out mid-run; jobs pause and resume, and Manual AI
   needs no quota.

@@ -6,15 +6,14 @@ like an API answer (§6.7), with no WebView and no automation of chatbot sites (
 **Answer: yes, for every text stage; not for stages that send sound or pictures.** All text stages ask through one
 interface, `TextProvider.json(prompt, schema, system)`, and already pass `AiResult.Deferred` up to their screen (the
 pattern of the manual image path, D-14). A `ManualTextProvider` behind that interface needs no change in any stage.
-Evidence: `ManualTextProviderTest` (4 tests, fakes only), `ChatboxProviderTest` 13 / 13 unchanged.
+Evidence: `ManualTextProviderTest` (fakes only).
 
 ## How the spike works (`ai/manual/ManualTextProvider.kt`, not wired into the app yet)
 
-- The request to copy is the system text, the prompt and the JSON Schema note — the same words the Chatbox wire sends
-  (`ChatCompletionsWire.SCHEMA_NOTE`, now one shared constant).
+- The request to copy is the system text, the prompt and the JSON Schema note (`ManualTextProvider.SCHEMA_NOTE`).
 - No answer yet → the request goes on the `ManualDesk` and the stage gets `Deferred`.
-- A paste is kept only when it is one JSON value: as is, inside a ```json fence, or with talk around it (the Chatbox
-  wire's own reader, `jsonIn`). Anything else is "not JSON" and nothing is saved.
+- A paste is kept only when it is one JSON value: as is, inside a ```json fence, or with talk around it
+  (`jsonIn`). Anything else is "not JSON" and nothing is saved.
 - Pasted answers are kept for the app session, not used up: running a step again replays it from its first request.
   `forget` clears them.
 
@@ -57,13 +56,13 @@ the speaker pass (P12-2), the watch ledger (P13), and speech (TTS).
 Shipped behind `labs.manualAi` (off) as planned below; see PLAN N-14 for the files and tests.
 
 **C-5 (Phase 15 F2d, D-198): the flag is deleted** — Settings → AI always shows the service card with **Manual** for
-text (with or without Chatbox AI), a saved Manual is used as saved, and the Manual AI dialog is mounted on every screen.
+text, a saved Manual is used as saved, and the Manual AI dialog is mounted on every screen.
 **C-5b (F2e):** every text confirm card (Translate, Write script, Fix flagged lines, Suggest pronunciations, Dub audit, MV
 caption translate) also offers Manual AI for that one run (`ai/manual/ManualRun`), whatever Settings says.
 
 The plan was:
 
 Flag `labs.manualAi` (off). With it on, Settings → AI offers **Manual (copy and paste)** as the text service next to
-Gemini and Chatbox AI; the step that waits shows a glass card with the request (Copy), a paste field (Check and save:
+Gemini; the step that waits shows a glass card with the request (Copy), a paste field (Check and save:
 "not JSON" says so), **Clear pasted answers**, and the step's own button to run again. Tests: the registry's pick, the
 card at 360 / 1024 × EN / MY, one fake end-to-end run per platform.

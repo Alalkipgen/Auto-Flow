@@ -30,8 +30,9 @@ target ≈ 15–20k / 10–15) is an estimate "to be confirmed by the F2 cost be
   output, thinking and cached tokens, the models that answered, the paid-tier price from `models.json` `prices`, and
   the step's wall time (Gemini requests paced at 10 a minute, Edge at `tts.edge.rpm`). Tokens = prompt + output +
   thinking. A request that could pass the cap (250 000, spec 300 000) is not sent.
-- **Keys:** the owner's rule (2026-12-02) — text requests go through Chatbox AI only once every Gemini text model is
-  at its usage limit (answers marked `chatbox:`); sound requests stay on Gemini.
+- **Keys:** the owner's rule (2026-12-02) — text requests go through a fallback service only once every Gemini text
+  model is at its usage limit (answers marked `fallback:`); sound requests stay on Gemini. The fallback
+  service has since been removed.
 
 ## What the numbers decide
 

@@ -2,7 +2,6 @@ package io.github.alalkipgen.autoflow.ai.bench
 
 import io.github.alalkipgen.autoflow.ai.AiResult
 import io.github.alalkipgen.autoflow.ai.SceneSpan
-import io.github.alalkipgen.autoflow.ai.chatbox.ChatCompletionsWire
 import io.github.alalkipgen.autoflow.ai.config.ModelConfig
 import io.github.alalkipgen.autoflow.ai.config.WatchThinking
 import io.github.alalkipgen.autoflow.ai.gemini.GeminiTranscribeProvider
@@ -34,7 +33,7 @@ import kotlinx.serialization.json.longOrNull
  * The on-device speech gate, the Gemini half and the verdict (`docs/perf/on-device-asr.md`, criteria fixed before the run).
  * The same FLEURS clips (AUTOFLOW_ASR_CLIPS) go to Gemini as the app sends a Subtitles chunk — one Transcribe request a
  * language, the clips joined with 1 s of silence as scenes, the language given, the first `text.candidates` model
- * (Chatbox AI's Gemini only past its usage limit) — then both engines are scored by [AsrScore] and judged per language,
+ * — then both engines are scored by [AsrScore] and judged per language,
  * with the on-device timing, speed and 60-min passes from `platform/build/asr-bench/on-device.json`
  * (AUTOFLOW_ASR_ON_DEVICE). Gemini's line starts are measured against the same speech starts, for comparison only.
  * Skipped unless `-PliveAi=true` and GEMINI_API_KEY. ≈ 4 requests, ≈ 60 000 tokens. Output: `ai/build/asr-bench/`.
@@ -60,10 +59,6 @@ class AsrBenchLiveTest {
         val http = HttpClient(CIO) { engine { requestTimeout = 0 }; install(HttpTimeout) { requestTimeoutMillis = 300_000 } }
         val refs = (Json.parseToJsonElement(File(clips, "refs.json").readText()) as JsonArray).map { it.jsonObject }
         val gemini = GeminiTranscribeProvider(http, { key }, listOf(config.text.candidates.first()))
-        val chatbox = System.getenv("CHATBOX_API_KEY")?.trim()?.takeIf { it.isNotEmpty() }?.let { ck ->
-            GeminiTranscribeProvider(http, { ck }, config.chatbox.transcribeModels.filter { it.startsWith("gemini") }.take(1),
-                wire = ChatCompletionsWire(http, config.chatbox.baseUrl))
-        }
         val heard = mutableMapOf<String, String>() // file → Gemini's text
         val heardStarts = mutableMapOf<String, List<Long>>() // file → Gemini's line starts in the clip's own time
         val answered = mutableMapOf<String, String>() // lang → model
@@ -72,8 +67,7 @@ class AsrBenchLiveTest {
                 for ((lang, group) in refs.groupBy { it.str("lang") }) {
                     meter.step = lang
                     val (audio, scenes) = joined(group.map { File(clips, it.str("file")) }, File(out, "$lang.m4a"))
-                    var r = meter.send { gemini.transcribeScenes(audio, SceneAudio.MIME, scenes, lang) }
-                    if (r !is AiResult.Ok && chatbox != null) r = meter.send { chatbox.transcribeScenes(audio, SceneAudio.MIME, scenes, lang) }
+                    val r = meter.send { gemini.transcribeScenes(audio, SceneAudio.MIME, scenes, lang) }
                     if (r is AiResult.Ok) {
                         answered[lang] = r.usage?.model ?: "?"
                         group.forEachIndexed { i, c ->

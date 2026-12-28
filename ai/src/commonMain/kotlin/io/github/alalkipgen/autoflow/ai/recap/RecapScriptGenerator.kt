@@ -85,7 +85,7 @@ class RecapScriptGenerator(
 ) {
     private val chunking = chunking.safe()
 
-    /** Who writes the script ("Gemini", "Chatbox AI", …), for "… is writing the script". */
+    /** Who writes the script ("Gemini" or "Manual AI"), for "… is writing the script". */
     val service: String get() = text.service
 
     /**

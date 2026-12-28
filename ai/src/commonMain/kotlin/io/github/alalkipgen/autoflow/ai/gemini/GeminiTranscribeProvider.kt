@@ -37,10 +37,7 @@ class GeminiTranscribeProvider(
     private val candidates: List<String>,
     private val chain: ModelChain = ModelChain(),
     private val baseUrl: String = GeminiTextProvider.DEFAULT_BASE_URL,
-    /** Chatbox AI sends the same prompts and audio as OpenAI-compatible chat completions (`input_audio`). */
     private val wire: JsonWire = GeminiJsonWire(http, baseUrl),
-    /** The model picked in Settings (Chatbox AI), tried before [candidates]; null = only [candidates]. */
-    private val picked: () -> String? = { null },
     /**
      * What a lyric or scene transcription asks each model to think (Gemini `thinkingConfig`, the same forms as
      * `text.thinking`); [WatchThinking.Default] (the default) sends nothing, so the model thinks as it does by default.
@@ -162,7 +159,7 @@ class GeminiTranscribeProvider(
         return chain.run(models(), key) { model, k -> wire.post(model, k, body) }
     }
 
-    private fun models(): List<String> = (listOfNotNull(picked()?.trim()?.takeIf { it.isNotEmpty() }) + candidates).distinct()
+    private fun models(): List<String> = candidates.distinct()
 
     companion object {
         /** Inline request data is limited to 20 MB; base64 adds a third. */

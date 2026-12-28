@@ -17,7 +17,7 @@ on-device engines. Feature names follow [GLOSSARY.md](GLOSSARY.md); the reasons 
    means a recorded input no longer matches. No cascading updates.
 5. **Every platform renders.** Android, Windows and Linux share the render compiler and run ffmpeg.
 6. **Every test runs with fakes.** Development and CI need no network and no key; the app itself always
-   uses the real services (Gemini, Chatbox AI, Edge or Manual AI).
+   uses the real services (Gemini, Edge or Manual AI).
 7. **Video is manual.** Google Flow has no API; the app prepares, tracks and takes back.
 
 ## Modules
@@ -25,7 +25,7 @@ on-device engines. Feature names follow [GLOSSARY.md](GLOSSARY.md); the reasons 
 ```
 :core         model · project I/O · ArtifactStore · WorkflowRules · PromptCompiler · ShotSplitter ·
               recap, subtitles, dubbing, voice, watch, quality, text, library and lyrics rules
-:ai           provider interfaces · Gemini, Chatbox AI, Edge and Manual providers · test fakes ·
+:ai           provider interfaces · Gemini, Edge and Manual providers · test fakes ·
               CapabilityRouter · prompts · validate / repair · read back · speakers · watch passes
 :media        RenderGraph → ffmpeg compiler · ffmpeg runner with progress · probe · frame grab ·
               audio measuring · OCR sheets · watch proxy · playback (VLCJ on desktop, ExoPlayer on Android)
@@ -105,8 +105,9 @@ sealed interface AiResult<T> // Ok(value, usage) · RateLimited(retryAfterMs) ·
 ```
 
 - **Capability router.** `CapabilityRouter` maps each kind of work (text, transcribe, OCR, watch,
-  TTS, image) to an engine — Gemini, Chatbox AI, Edge, Manual or on-device — from Settings on
-  every call. `ProviderRegistry` asks it.
+  TTS, image) to an engine — Gemini, Edge, Manual or on-device — from Settings on
+  every call. `ProviderRegistry` asks it. Gemini is the only cloud AI for text and transcription; a
+  saved choice of a service that is gone becomes Gemini.
 - **Gemini.** REST through Ktor with the key from secure storage and structured JSON output. Each task
   tries the `candidates` of `config/models.json` in order: backoff on 500 / 503, on 429 only with a
   short retry delay, 180 s per attempt (90 s for a subtitle sheet's OCR and the key test), Cancel on every running call. A cut-off answer is never
@@ -141,15 +142,6 @@ sealed interface AiResult<T> // Ok(value, usage) · RateLimited(retryAfterMs) ·
   (`RetryPolicy.limitEndsCall`): the key was accepted, the row says it is busy. Every key at its daily limit pauses the job until
   midnight Pacific (`PacificTime`: UTC−8, UTC−7 in US daylight saving time), which is also when the
   usage day turns.
-- **Chatbox AI.** The same providers over an OpenAI-compatible wire (`ChatCompletionsWire`) for text
-  and transcription; model and effort from Settings, then the config chain. Burned-in subtitles,
-  Watch and Gemini voices always use the Gemini key; Settings says so behind the Chatbox AI card's ⓘ
-  and warns while Chatbox AI is chosen without a Gemini key. Errors: a missing or refused model goes
-  to the next model, too long for the context window stops (`too_big`), a rate limit is waited for,
-  used-up points stop (`no_points`); the Chatbox AI text and Transcribe chains each keep their own
-  `RetiredModels`, and "does not support audio" (`no_audio`) moves a model last in the Transcribe chain only.
-  An effort or JSON mode a model refuses (HTTP 400 or 422) is left out of that model's requests for the rest of
-  the session, so it costs one extra request per session, not one per call.
 - **Edge voices.** `EdgeTtsProvider` over Microsoft's read-aloud WebSocket with a rotating token, no
   key, 20 requests a minute. A turn lost to a timeout, a dropped connection or a 5xx is asked once more on a new
   connection after 0.5–1.5 s; a refusal is not.
@@ -170,7 +162,7 @@ sealed interface AiResult<T> // Ok(value, usage) · RateLimited(retryAfterMs) ·
 - **Model config.** `config/models.json` holds model names, candidates, limits, costs, voices, the
   on-device models and Watch settings. The app reads the repository's copy at most once a day and
   uses it only when it passes its checks (`RemoteModelConfig`: known hosts only, no key, and the
-  Chatbox AI and Edge endpoints only on their own hosts, since a key or token goes with them); a
+  Edge endpoint only on its own host, since a token goes with it); a
   link is read the way the HTTP client reads it, so one with a user name, password, `@`, `\`, a
   space or another port is refused rather than matched on its text. A model that answers "not
   available" goes last for the session.

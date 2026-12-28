@@ -18,8 +18,8 @@ in [DECISIONS.md](../DECISIONS.md#jobs-and-rendering). Facts below were checked 
 ## What the code does today
 
 1. Linux has no cloud AI. Desktop secrets exist only on Windows (`DpapiSecureStorage`, DPAPI); every
-   other OS is Unsupported, with no environment fallback (AGENTS.md). A Linux VM cannot use Gemini or
-   Chatbox: no cloud transcribe, translate, Gemini voices, Shorten or audit.
+   other OS is Unsupported, with no environment fallback (AGENTS.md). A Linux VM cannot use Gemini:
+   no cloud transcribe, translate, Gemini voices, Shorten or audit.
 2. On-device transcribe runs on Linux (sherpa-onnx, Nara SAR Burmese by default).
 3. VM voices: Edge voices (internet, no key) and On-device voices. My voice (VoxCPM2) runs on Desktop;
    Android gets it only as a guarded opt-in (short settings, 8 GB phones with dot-product instructions,

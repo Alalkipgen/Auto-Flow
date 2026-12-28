@@ -19,8 +19,8 @@ this is that eval, with the model question asked in the same run.
   arms × three runs fit one run.
 - **Busy:** a busy answer is asked again after 30 s, then 60 s; still busy → left out of the gates (not the model's writing).
 - **Usage limit (owner, 2026-12-02):** when the Gemini key answers that its usage limit is reached, the rest of that
-  model's requests go through Chatbox AI (secret `CHATBOX_API_KEY`) with the same model if Chatbox offers it, else
-  Chatbox's Gemini model (`chatbox.text`); those answers are marked `chatbox:<model>` in `outputs.json`.
+  model's requests go through a paid fallback service (since removed) with the same model if it offers it, else its
+  Gemini model; those answers are marked `fallback:<model>` in `outputs.json`.
 
 ## Scores
 
@@ -44,7 +44,7 @@ this is that eval, with the model question asked in the same run.
 ## G-MODEL (C-3)
 
 1. Per task (Recap script, Dubbing, Subtitles), with the G-PROMPT winner's version, on the cells where the Flash arm was
-   answered by `gemini-3.5-flash` and the Flash-Lite arm by `gemini-3.5-flash-lite` (through Gemini or Chatbox).
+   answered by `gemini-3.5-flash` and the Flash-Lite arm by `gemini-3.5-flash-lite` (through Gemini or the fallback).
 2. **Flash-Lite if its mean score ≥ Flash's − 2 points; otherwise Flash.**
 3. At least 8 of the task's 15 cells must be compared; fewer → Flash stays for that task.
 4. Read-back is not in this eval: its bench went with the smart pick (G-RB failed, D-196), so read-back keeps today's chain.
@@ -55,8 +55,8 @@ this is that eval, with the model question asked in the same run.
 
 Suite `prompt-eval`, key primary, on `work/phase-15-live-model-prompt` (`6fefdc16`). 199 requests, 161 769 tokens of
 the 250 000 cap, 0 left out (busy or capped), 0 read from the implicit cache. The Gemini key was at its usage limit for
-`gemini-3.5-flash`, so **every Flash-arm request went through Chatbox AI** — Chatbox does not offer `gemini-3.5-flash`,
-so its Gemini model `gemini-3.8-flash` answered (`chatbox:gemini-3.8-flash`, 76 823 tokens), as the usage-limit rule
+`gemini-3.5-flash`, so **every Flash-arm request went through the fallback** — it does not offer `gemini-3.5-flash`,
+so its Gemini model `gemini-3.8-flash` answered (`fallback:gemini-3.8-flash`, 76 823 tokens), as the usage-limit rule
 above allows. Flash-Lite answered through Gemini itself (84 946 tokens). The report as written:
 [`prompt-eval/run-2026-12-02.md`](prompt-eval/run-2026-12-02.md); every output: [`prompt-eval/outputs-3.json`](prompt-eval/outputs-3.json).
 
@@ -64,7 +64,7 @@ above allows. Flash-Lite answered through Gemini itself (84 946 tokens). The rep
 
 | Arm (answered by) | Cells compared | Lint score v1 | Lint score v2 | Regressions | By the rule |
 |---|---|---|---|---|---|
-| Flash (`gemini-3.8-flash` via Chatbox, both versions) | 45 | 54.7 | 91.9 | 0 | **v2 wins** (decides) |
+| Flash (`gemini-3.8-flash` via the fallback, both versions) | 45 | 54.7 | 91.9 | 0 | **v2 wins** (decides) |
 | Flash-Lite (`gemini-3.5-flash-lite`) | 45 | 55.0 | 56.9 | 2 | v1 (not the deciding arm) |
 
 Decided on the Flash arm (rule 1: v1 and v2 of every cell answered by the same model, here `gemini-3.8-flash`): a
@@ -117,7 +117,7 @@ written: [`prompt-eval/run-2026-12-02-b.md`](prompt-eval/run-2026-12-02-b.md); e
 [`prompt-eval/outputs-4.json`](prompt-eval/outputs-4.json).
 
 **The second key hit its `gemini-3.5-flash` usage limit too**: 5 Flash-arm requests were answered by
-`gemini-3.5-flash` itself (4 370 tokens), one was busy, the other 39 went through Chatbox's `gemini-3.8-flash`.
+`gemini-3.5-flash` itself (4 370 tokens), one was busy, the other 39 went through the fallback's `gemini-3.8-flash`.
 Flash-Lite answered all 45 through Gemini.
 
 ### G-MODEL: Flash stays for every task (fewer than 8 cells)
@@ -142,5 +142,5 @@ The spec asks thinking `minimal` for these tasks. Both runs asked `minimal`; the
 `minimal` scored as well as the Flash arm overall (Recap 100.0, Dubbing 87.5, Subtitles 100.0), and Watch (P13-0b) and
 burned-in OCR (D-189) already run at `minimal` on these models. **C-3 (F2j): Gemini text requests ask
 `text.thinking`** — `minimal` for `gemini-3.5-flash` and `gemini-3.5-flash-lite`, `low` for `gemini-flash-latest`
-(the same settings as `watch.thinking`); Chatbox AI's requests never carry it. Thinking tokens are billed as output,
+(the same settings as `watch.thinking`); the fallback's requests never carried it. Thinking tokens are billed as output,
 so a Recap script or a translation batch no longer pays for the model's own default thinking.

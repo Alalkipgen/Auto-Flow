@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.settings
 
+import io.github.alalkipgen.autoflow.ai.registry.AiService
 import io.github.alalkipgen.autoflow.core.io.FileSystem
 import io.github.alalkipgen.autoflow.core.model.Ratio
 import io.github.alalkipgen.autoflow.core.recap.RunBudget
@@ -26,16 +27,8 @@ data class AppSettings(
     val defaultClipMs: Long = 8_000,
     /** Parent folder used for the last new project; the Dashboard suggests it next time. */
     val projectsDir: String? = null,
-    /** `gemini` or `chatbox` — who answers Script, Translate, Shorten and Storyboard calls. */
+    /** `gemini` or `manual` — who answers Script, Translate, Shorten and Storyboard calls; Transcribe is always Gemini. */
     val textService: String = "gemini",
-    /** `gemini` or `chatbox` — who answers Transcribe (audio) calls. */
-    val transcribeService: String = "gemini",
-    /** The Chatbox AI model picked for text calls (tried before models.json's `chatbox.text`); blank = none. */
-    val chatboxTextModel: String = "",
-    /** The Chatbox AI model picked for Transcribe (before `chatbox.transcribe`); blank = none. */
-    val chatboxTranscribeModel: String = "",
-    /** Chatbox AI `reasoning_effort`: `low`, `medium`, `high`; blank = none sent (the model's own). */
-    val chatboxEffort: String = "",
     /** A run stops before the request that would pass this many tokens; null = no cap (the default). */
     val aiBudgetTokensPerRun: Long? = null,
     /** Run budget (`ai.confirmTokensPerRun`): a run whose estimate's high end passes this must be started anyway. */
@@ -48,8 +41,9 @@ data class AppSettings(
 
 /**
  * Loads and saves [AppSettings]. Missing file = defaults. An unreadable file also gives defaults, sets [problem] and is
- * left untouched until the next change replaces it. Saves go to `.tmp`, then an atomic rename. Call from one thread
- * (the UI thread).
+ * left untouched until the next change replaces it. Saves go to `.tmp`, then an atomic rename. A text service saved by
+ * an earlier version that no longer exists becomes Gemini, and the file is saved again. Call from one thread (the UI
+ * thread).
  */
 class SettingsStore(private val fs: FileSystem, private val path: String) {
     private val _state: MutableStateFlow<AppSettings>
@@ -67,10 +61,7 @@ class SettingsStore(private val fs: FileSystem, private val path: String) {
         val next = change(_state.value)
         if (next == _state.value) return PlatformResult.Ok(Unit)
         return try {
-            val dir = path.substringBeforeLast('/', "")
-            if (dir.isNotEmpty()) fs.createDirectories(dir)
-            fs.writeDurably("$path.tmp", json.encodeToString(AppSettings.serializer(), next).encodeToByteArray())
-            fs.atomicMove("$path.tmp", path)
+            write(next)
             _state.value = next
             problem = null
             PlatformResult.Ok(Unit)
@@ -79,11 +70,26 @@ class SettingsStore(private val fs: FileSystem, private val path: String) {
         }
     }
 
+    private fun write(next: AppSettings) {
+        val dir = path.substringBeforeLast('/', "")
+        if (dir.isNotEmpty()) fs.createDirectories(dir)
+        fs.writeDurably("$path.tmp", json.encodeToString(AppSettings.serializer(), next).encodeToByteArray())
+        fs.atomicMove("$path.tmp", path)
+    }
+
     private fun read(): AppSettings = try {
-        if (fs.exists(path)) json.decodeFromString(AppSettings.serializer(), fs.read(path).decodeToString()) else AppSettings()
+        if (fs.exists(path)) migrate(json.decodeFromString(AppSettings.serializer(), fs.read(path).decodeToString())) else AppSettings()
     } catch (e: Exception) {
         problem = "settings.json could not be read, so defaults are used: ${e.message ?: e::class.simpleName}"
         AppSettings()
+    }
+
+    /** Any text service but Manual is Gemini now; a save that fails is retried on the next change. */
+    private fun migrate(raw: AppSettings): AppSettings {
+        if (raw.textService == AiService.MANUAL || raw.textService == AiService.GEMINI) return raw
+        val next = raw.copy(textService = AiService.GEMINI)
+        runCatching { write(next) }
+        return next
     }
 
     private companion object {

@@ -24,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -47,11 +46,7 @@ import io.github.alalkipgen.autoflow.ui.components.GlassCard
 import io.github.alalkipgen.autoflow.ui.components.GlassCardHeader
 import io.github.alalkipgen.autoflow.ui.components.GlassChoiceRow
 import io.github.alalkipgen.autoflow.ui.components.GlassCollapsible
-import io.github.alalkipgen.autoflow.ui.components.GlassDialog
-import io.github.alalkipgen.autoflow.ui.components.GlassDialogAction
-import io.github.alalkipgen.autoflow.ui.components.GlassDialogButtons
 import io.github.alalkipgen.autoflow.ui.components.GlassEmptyRow
-import io.github.alalkipgen.autoflow.ui.components.GlassEqualButtons
 import io.github.alalkipgen.autoflow.ui.components.GlassFieldRow
 import io.github.alalkipgen.autoflow.ui.components.GlassFilterChip
 import io.github.alalkipgen.autoflow.ui.components.GlassHairline
@@ -127,11 +122,7 @@ private fun LanguageChoices(model: SettingsModel) {
 internal fun AiPage(state: SettingsUiState, model: SettingsModel, scope: CoroutineScope) {
     Column(Modifier.fillMaxWidth().testTag("settings-ai"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         GeminiKeysCard(state, model, scope)
-        if (model.chatboxOffered) {
-            ChatboxKeyCard(state, model, scope)
-            ChatboxModelCard(state, model, scope)
-        }
-        ServicesCard(state, model, model.chatboxOffered)
+        ServicesCard(state, model)
         BudgetCard(state.settings, model)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AfIcon(AfIcons.Regular.Clock, Modifier.padding(top = 2.dp), tint = AutoFlowColors.Muted, size = 17.dp)
@@ -246,199 +237,32 @@ private fun SavedKeyRow(slot: Int, masked: String, today: Int, refused: Boolean,
     }
 }
 
-/** The Chatbox AI license key in a [KeyCard]: Save, Test and Remove, with what Chatbox AI covers behind its ⓘ. */
-@Composable
-private fun ChatboxKeyCard(state: SettingsUiState, model: SettingsModel, scope: CoroutineScope) {
-    var input by remember { mutableStateOf("") }
-    val hasKey = state.chatboxKeyState == KeyState.SET
-    KeyCard(
-        title = tr(UiText.CHATBOX_AI), icon = AfIcons.Fill.Spark, colour = AutoFlowColors.Cyan, key = state.chatboxKeyState, chipTag = "chatbox-key-chip",
-        missing = tr(UiText.CHATBOX_KEY_NOT_SAVED), masked = state.maskedChatboxKey,
-        maskedSentence = tr(UiText.CHATBOX_KEY_SAVED_MASKED, "orEmpty" to state.maskedChatboxKey.orEmpty()),
-        problem = if (state.chatboxKeyState == KeyState.UNREADABLE || state.chatboxKeyState == KeyState.UNSUPPORTED) tr(UiText.CHATBOX_KEY_PROBLEM) else null,
-        field = { GlassTextField(input, { input = it }, tr(UiText.CHATBOX_KEY_PASTE), Modifier.fillMaxWidth().testTag("chatbox-key-field"), secret = true) },
-        actions = listOf(
-            GlassDialogAction(tr(UiText.SAVE), { model.saveChatboxKey(input); input = "" }, ButtonKind.Primary, enabled = input.isNotBlank(), tag = "chatbox-key-save"),
-            GlassDialogAction(tr(UiText.TEST), { scope.launch { model.testChatboxKey() } }, enabled = hasKey && !state.testing, tag = "chatbox-key-test"),
-            GlassDialogAction(tr(UiText.REMOVE), model::removeChatboxKey, ButtonKind.Danger, enabled = hasKey, tag = "chatbox-key-remove"),
-        ),
-        diagnostic = { state.geminiTest?.takeIf { it.label == UiText.JOB_TEST_CHATBOX_KEY }?.let { GeminiDiagnosticCard(it, model) } },
-        hint = tr(UiText.CHATBOX_KEY_HINT),
-        modifier = Modifier.testTag("settings-chatbox"),
-        info = { ChatboxCoverInfo() },
-    )
-}
-
 /**
- * The Chatbox AI card's ⓘ: what Chatbox AI answers (text and Transcribe, as `CapabilityRouter` sends them), what always
- * uses the Gemini key (burned-in subtitles, Watch, Gemini voices) or no key (Edge voices, on-device engines), and the
- * note on Transcribe through Chatbox AI.
+ * Who answers text calls: Gemini, or Manual (copy and paste with any chatbot). Transcribe sends sound, so it is always
+ * Gemini.
  */
 @Composable
-private fun ChatboxCoverInfo() {
-    GlassInfoButton(tr(UiText.CHATBOX_COVER_TITLE), Modifier.testTag("chatbox-cover-info")) {
-        InfoParagraph(tr(UiText.CHATBOX_COVERS))
-        InfoParagraph(tr(UiText.CHATBOX_NOT_COVERED))
-        InfoParagraph(tr(UiText.CHATBOX_TRANSCRIBE_HINT))
-    }
-}
-
-/**
- * A card for one key (the Chatbox AI license key; tint [colour] .14, gap 10): header tile + [title] + the key chip; the
- * masked key in a mono pill (SET; [maskedSentence] is its description), the [problem] line (UNREADABLE in Failed,
- * UNSUPPORTED Muted) or nothing (MISSING); the field, Save / Test / Remove, a running test, then the [hint]. [info] (an ⓘ)
- * sits at the header's end.
- */
-@Composable
-private fun KeyCard(title: String, icon: ImageVector, colour: Color, key: KeyState, chipTag: String, missing: String, masked: String?,
-    maskedSentence: String, problem: String?, field: @Composable () -> Unit, actions: List<GlassDialogAction>,
-    diagnostic: @Composable () -> Unit, hint: String, modifier: Modifier = Modifier, info: (@Composable () -> Unit)? = null) {
-    GlassCard(modifier, tint = colour, tintAlpha = GlassColors.TintSettingsCard, gap = 10.dp) {
-        GlassCardHeader(title, { GlassRowTile(icon, colour) }, trailing = keyChip(key, missing, chipTag), end = info)
-        when (key) {
-            KeyState.SET -> GlassPill(masked.orEmpty(), description = maskedSentence)
-            KeyState.MISSING -> Unit
-            else -> problem?.let { Hint(it, colour = if (key == KeyState.UNREADABLE) AutoFlowColors.Failed else AutoFlowColors.Muted) }
-        }
-        field()
-        GlassEqualButtons(actions)
-        diagnostic()
-        Hint(hint)
-    }
-}
-
-/**
- * Which Chatbox AI model answers text calls and Transcribe (picked from the list Chatbox AI offers now, else
- * models.json's first), and the `reasoning_effort` sent with them (Default = none).
- */
-@Composable
-private fun ChatboxModelCard(state: SettingsUiState, model: SettingsModel, scope: CoroutineScope) {
-    var picking by remember { mutableStateOf<String?>(null) }
-    val s = state.settings
-    GlassCard(Modifier.testTag("settings-chatbox-models"), gap = 12.dp) {
-        // UI clean-up 5: where the list comes from and what the plan allows lives behind the header's ⓘ.
-        GlassCardHeader(tr(UiText.CHATBOX_MODELS), { GlassRowTile(AfIcons.Regular.Cpu, AutoFlowColors.Cyan) }, trailing = {
-            GlassInfoButton(tr(UiText.CHATBOX_MODELS), Modifier.testTag("chatbox-models-info")) { InfoParagraph(tr(UiText.CHATBOX_MODEL_HINT)) }
-        })
-        ChatboxModelRow(tr(UiText.CHATBOX_TEXT_MODEL), s.chatboxTextModel, model.chatboxDefaultTextModel, "chatbox-text-model") { picking = "text" }
-        ChatboxModelRow(tr(UiText.CHATBOX_TRANSCRIBE_MODEL), s.chatboxTranscribeModel, model.chatboxDefaultTranscribeModel, "chatbox-transcribe-model") {
-            picking = "transcribe"
-        }
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Hint(tr(UiText.CHATBOX_EFFORT))
-            val efforts = listOf("" to UiText.CHATBOX_EFFORT_DEFAULT, "low" to UiText.CHATBOX_EFFORT_LOW,
-                "medium" to UiText.CHATBOX_EFFORT_MEDIUM, "high" to UiText.CHATBOX_EFFORT_HIGH)
-            GlassSegmented(
-                efforts.map { (id, label) -> GlassSegment(tr(label), "chatbox-effort-${id.ifEmpty { "default" }}") },
-                // Read as Chatbox AI's calls read it: case and spaces do not matter, anything else is the default.
-                selected = efforts.indexOfFirst { it.first == s.chatboxEffort.trim().lowercase() }.coerceAtLeast(0),
-                onSelect = { model.setChatboxEffort(efforts[it].first) },
-                hug = true,
-            )
-        }
-    }
-    picking?.let { which ->
-        val transcribe = which == "transcribe"
-        ChatboxModelDialog(
-            current = if (transcribe) s.chatboxTranscribeModel else s.chatboxTextModel,
-            default = if (transcribe) model.chatboxDefaultTranscribeModel else model.chatboxDefaultTextModel,
-            model = model, scope = scope,
-            onPick = { id -> if (transcribe) model.setChatboxTranscribeModel(id) else model.setChatboxTextModel(id); picking = null },
-            onDismiss = { picking = null },
-        )
-    }
-}
-
-/** A picked model (or models.json's first, marked default) in a mono pill, and Change…. */
-@Composable
-private fun ChatboxModelRow(label: String, picked: String, default: String, tag: String, onChange: () -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Hint(label)
-        GlassFieldRow(
-            field = {
-                val shown = picked.ifBlank { tr(UiText.CHATBOX_MODEL_DEFAULT, "model" to default) }
-                GlassPill(shown, Modifier.testTag("$tag-value"), description = "$label: $shown")
-            },
-            actions = { GlassButton(tr(UiText.CHANGE), onChange, Modifier.testTag(tag), small = true) },
-        )
-    }
-}
-
-/**
- * The chat models Chatbox AI offers now (read when the dialog opens), a search field, models.json's default
- * first; a tap picks one. A failed read shows why and Retry.
- */
-@Composable
-private fun ChatboxModelDialog(current: String, default: String, model: SettingsModel, scope: CoroutineScope, onPick: (String) -> Unit,
-    onDismiss: () -> Unit) {
-    val list by model.chatboxModels.collectAsState()
-    var query by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) { if (list.ids.isEmpty()) model.loadChatboxModels() }
-    GlassDialog(onDismiss, AfIcons.Regular.Cpu, AutoFlowColors.Cyan, tr(UiText.CHATBOX_MODEL_PICK_TITLE), Modifier.testTag("chatbox-model-dialog"),
-        footer = { GlassDialogButtons(GlassDialogAction(tr(UiText.CANCEL), onDismiss, tag = "chatbox-model-cancel")) }) {
-        GlassTextField(query, { query = it }, tr(UiText.CHATBOX_MODELS_FILTER), Modifier.fillMaxWidth().testTag("chatbox-model-search"), mono = false)
-        when {
-            list.loading -> Hint(tr(UiText.CHATBOX_MODELS_LOADING), Modifier.testTag("chatbox-models-loading"))
-            list.problem != null -> {
-                Hint(list.problem.orEmpty(), Modifier.testTag("chatbox-models-problem"), colour = AutoFlowColors.Failed)
-                GlassButton(tr(UiText.RETRY), { scope.launch { model.loadChatboxModels() } }, Modifier.testTag("chatbox-models-retry"), small = true)
-            }
-        }
-        val q = query.trim()
-        val shown = list.ids.filter { q.isEmpty() || it.contains(q, ignoreCase = true) }
-        val rows = buildList<@Composable () -> Unit> {
-            if (default.isNotBlank() && q.isEmpty()) add {
-                GlassChoiceRow(tr(UiText.CHATBOX_MODEL_PICK_DEFAULT, "model" to default), current.isBlank(), { onPick("") },
-                    Modifier.testTag("chatbox-model-default"))
-            }
-            shown.forEach { id -> add { GlassChoiceRow(id, current == id, { onPick(id) }, Modifier.testTag("chatbox-model-$id")) } }
-        }
-        if (rows.isNotEmpty()) GlassSettingsList(rows, dividerStart = 14.dp)
-        else if (!list.loading && list.problem == null && list.ids.isNotEmpty()) Hint(tr(UiText.CHATBOX_MODELS_NONE, "query" to q))
-    }
-}
-
-/**
- * Who answers text and Transcribe calls: segmented controls; Chatbox AI (when [chatbox] is offered) only once its key
- * is saved (or chosen). Text also offers Manual (copy and paste with any chatbot;
- * never Transcribe, which sends sound). With Chatbox AI chosen for either and no Gemini key saved, one warning line:
- * the work Chatbox AI does not cover still needs the Gemini key (the rest is behind the Chatbox AI card's ⓘ).
- */
-@Composable
-private fun ServicesCard(state: SettingsUiState, model: SettingsModel, chatbox: Boolean) {
-    val ready = state.chatboxKeyState == KeyState.SET
+private fun ServicesCard(state: SettingsUiState, model: SettingsModel) {
     GlassCard(gap = 14.dp) {
-        ServiceChoice(tr(UiText.AI_SERVICE_TEXT), state.settings.textService, ready, "text-service", model::setTextService, chatbox, manual = true)
+        ServiceChoice(tr(UiText.AI_SERVICE_TEXT), state.settings.textService, "text-service", model::setTextService)
         if (state.settings.textService == AiService.MANUAL)
             Hint(tr(UiText.MANUAL_AI_HINT), Modifier.testTag("text-service-manual-hint"))
-        if (chatbox) {
-            ServiceChoice(tr(UiText.AI_SERVICE_TRANSCRIBE), state.settings.transcribeService, ready, "transcribe-service", model::setTranscribeService)
-            val chatboxChosen = state.settings.textService == AiService.CHATBOX || state.settings.transcribeService == AiService.CHATBOX
-            if (chatboxChosen && state.geminiKeysState != KeyState.SET)
-                GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(tr(UiText.CHATBOX_GEMINI_WARNING)), AutoFlowColors.Amber,
-                    Modifier.testTag("chatbox-gemini-warning"), textColour = AutoFlowColors.Text)
-        }
     }
 }
 
 @Composable
-private fun ServiceChoice(label: String, service: String, chatboxReady: Boolean, tag: String, onPick: (String) -> Unit,
-    chatbox: Boolean = true, manual: Boolean = false) {
-    val services = listOfNotNull(AiService.GEMINI, AiService.CHATBOX.takeIf { chatbox }, AiService.MANUAL.takeIf { manual })
+private fun ServiceChoice(label: String, service: String, tag: String, onPick: (String) -> Unit) {
+    val services = listOf(AiService.GEMINI, AiService.MANUAL)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Hint(label)
         GlassSegmented(
             services.map {
-                when (it) {
-                    AiService.CHATBOX -> GlassSegment("Chatbox AI", "$tag-chatbox", enabled = chatboxReady || service == AiService.CHATBOX)
-                    AiService.MANUAL -> GlassSegment(My.breakSyllables(tr(UiText.MANUAL_AI_SEGMENT)), "$tag-manual")
-                    else -> GlassSegment("Gemini", "$tag-gemini")
-                }
+                if (it == AiService.MANUAL) GlassSegment(My.breakSyllables(tr(UiText.MANUAL_AI_SEGMENT)), "$tag-manual")
+                else GlassSegment("Gemini", "$tag-gemini")
             },
-            // An unknown value (old or hand-edited) shows Gemini: the engine the calls use for it.
+            // An unknown value (hand-edited) shows Gemini: the engine the calls use for it.
             selected = services.indexOf(service).coerceAtLeast(0),
             onSelect = { onPick(services[it]) },
-            hug = services.size > 2,
         )
     }
 }

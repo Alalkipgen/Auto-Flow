@@ -190,7 +190,7 @@ Home → "Exit Auto Flow?" (renders keep going in the background).
   lists, filter chips with counts, one ⓘ next to the title. "Apply" copies an item into the project.
   The Library keeps one centred column on wide screens.
 - **Settings:** General (language) · AI & keys (API keys: one Gemini API keys card with up to five
-  keys + the Chatbox AI key card; Chatbox models, voices) · Export (defaults) · Storage & checks
+  keys; text service Gemini or Manual AI; voices) · Export (defaults) · Storage & checks
   (Backup, Render package, Self-test); footer = version and build. Desktop: categories left, the page right.
 - **Movie Recap:** five steps Source · Story · Voice · Style · Export under the step bar, with the
   main action in the sticky bar. Small preview on Story and Voice, big preview on Style; on a phone a

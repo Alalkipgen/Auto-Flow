@@ -17,8 +17,7 @@ sealed interface AiResult<out T> {
 /** Machine codes shared by providers and callers. */
 object AiCodes {
     /**
-     * The answer stopped at the model's output limit (Gemini `finishReason=MAX_TOKENS`, OpenAI-compatible
-     * `finish_reason=length`). Not retried: the same request would be cut off again; the caller asks for less.
+     * The answer stopped at the model's output limit (Gemini `finishReason=MAX_TOKENS`). Not retried: the same request would be cut off again; the caller asks for less.
      */
     const val OUTPUT_TRUNCATED = "output_truncated"
 
@@ -26,8 +25,7 @@ object AiCodes {
     const val TIMEOUT = "timeout"
 
     /**
-     * The provider declined the request or its answer (Gemini `blockReason` or a safety `finishReason`,
-     * OpenAI-compatible `content_filter`). Not retried; the caller keeps finished parts and shows one plain notice.
+     * The provider declined the request or its answer (Gemini `blockReason` or a safety `finishReason`). Not retried; the caller keeps finished parts and shows one plain notice.
      */
     const val BLOCKED = "blocked"
 }

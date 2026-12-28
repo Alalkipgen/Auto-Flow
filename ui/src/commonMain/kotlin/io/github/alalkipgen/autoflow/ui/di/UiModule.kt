@@ -56,7 +56,10 @@ val uiModule = module {
     single { UiScopes() } withOptions {
         onClose { it?.close() }
     }
-    single { SettingsStore(get(), get<AppDirs>().settings) }
+    single {
+        getOrNull<io.github.alalkipgen.autoflow.platform.SecureStorage>()?.let { io.github.alalkipgen.autoflow.ui.settings.removeRetiredSecrets(it) }
+        SettingsStore(get(), get<AppDirs>().settings)
+    }
     single { io.github.alalkipgen.autoflow.ui.settings.BuiltInFonts(get(), getOrNull<AppDirs>()?.let { joinPath(it.root, io.github.alalkipgen.autoflow.ui.settings.BuiltInFonts.DIR) }, get()) }
     single { UsageCounter(get(), get<AppDirs>().usage) }
     // Voice pace: each voice's measured syllables per second (Recap scripts, lint and clip matching).
@@ -377,10 +380,10 @@ val uiModule = module {
         val registry = get<ProviderRegistry>()
         val dirs = get<AppDirs>()
         val settings = get<SettingsStore>()
-        io.github.alalkipgen.autoflow.ui.settings.CheckEverything(settings, get(), get(), get(),
+        io.github.alalkipgen.autoflow.ui.settings.CheckEverything(get(), get(), get(),
             { listOfNotNull(dirs.root, dirs.projectsHome ?: settings.state.value.projectsDir) }, get(),
-            { slot -> registry.testGeminiKey(slot) }, registry::testChatboxKey, registry::testEdgeVoice,
-            geminiTts = { registry.testGeminiTts() }, chatboxTranscribe = registry::testChatboxTranscribe,
+            { slot -> registry.testGeminiKey(slot) }, registry::testEdgeVoice,
+            geminiTts = { registry.testGeminiTts() },
             onDevice = getOrNull<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles>()?.let { get() })
     }
     // Settings → Diagnostics → Diagnostic report (no keys).
@@ -397,8 +400,6 @@ val uiModule = module {
         SettingsModel(
             get(), get(), get(), get(), get(), get(), get(), get(), testKeyCall = { slot -> registry.testGeminiKey(slot) }, ffmpegRunner = getOrNull(),
             testTtsCall = { registry.testGeminiTts() },
-            testChatboxCall = registry::testChatboxKey,
-            chatboxModelsCall = registry::chatboxModels,
             saveTtsSample = { bytes ->
                 dirs?.let { d ->
                     runCatching { joinPath(d.root, "tts-test.wav").also { fs.createDirectories(d.root); fs.writeDurably(it, bytes) } }.getOrNull()

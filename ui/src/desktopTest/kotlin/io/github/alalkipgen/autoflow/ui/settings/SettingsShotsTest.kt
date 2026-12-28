@@ -117,7 +117,6 @@ class SettingsShotsTest(val language: UiLanguage, val font: Float) {
         }
         private val keys = secrets ?: MemorySecureStorage().apply {
             values[SecretNames.GEMINI_API_KEY] = "demo-not-a-real-key-7Kq2"
-            values[SecretNames.CHATBOX_LICENSE_KEY] = "demo-license-c9d4"
         }
         private val usage = UsageCounter(fs, "/app/usage.json").apply {
             runBlocking { repeat(30) { record("gemini-3.5-flash") }; repeat(7) { record("gemini-2.5-flash-preview-tts") } }
@@ -139,7 +138,6 @@ class SettingsShotsTest(val language: UiLanguage, val font: Float) {
             if (desktop) FakeTools(ffmpeg = "C:\\ffmpeg\\bin\\ffmpeg.exe") else FakeTools(ffmpeg = "/data/app/lib/arm64/libffmpeg.so", bundled = true),
             FakePicker(), { PlatformResult.Ok(Unit) }, { AiResult.Ok(Unit, Usage(model = "gemini-3.5-flash", latencyMs = 1)) },
             ffmpegRunner = ffmpeg, testTtsCall = { AiResult.Ok(byteArrayOf()) }, builtInFonts = builtIn,
-            testChatboxCall = { AiResult.Ok(Unit, Usage(model = "gemini-2.5-flash", latencyMs = 1)) },
         )
         val backup = DemoBackup(done)
         val backupModel: BackupModel
@@ -228,7 +226,7 @@ class SettingsShotsTest(val language: UiLanguage, val font: Float) {
     @Test fun backup() = shot("7-backup") { click("settings-row-backup") }
     @Test fun diagnostics() = shot("9-diagnostics") { click("settings-row-diagnostics") }
 
-    /** Key states: Gemini key MISSING · UNREADABLE (Chatbox follows the same rules) · Fonts empty · Backup 42 % · after a backup. */
+    /** Key states: Gemini key MISSING · UNREADABLE · Fonts empty · Backup 42 % · after a backup. */
     @Test fun variants() {
         shot("10a-key-missing", { Demo(secrets = MemorySecureStorage()) }) { click("settings-row-gemini") }
         shot("10b-key-unreadable", { Demo(secrets = Unreadable) }) { click("settings-row-gemini") }
