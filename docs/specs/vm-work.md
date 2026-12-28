@@ -141,7 +141,8 @@ Each is done fully or dropped. Bars are fixed here, before anything is measured.
    - `PauseFinder` gets the video's lead, so the phone (reading the video) and the VM (reading the
      sound file) find the same pauses.
    - Done: late-lead, early-lead, TS and VFR fixtures give the same speech start within 1 ms and the
-     same pauses within 1 frame from the sound file as from the video; the sound file's size for the
+     same pauses within 1 frame from the sound file as from the video (an MPEG-TS with late sound is
+     rewrapped first, as the app does); the sound file's size for the
      owner's 10-min clip is in PLAN.md.
 5. **VM run**
    - `AutoFlow --run <package> --home <dir> [--out <dir>]` runs the package's next stages with the same
