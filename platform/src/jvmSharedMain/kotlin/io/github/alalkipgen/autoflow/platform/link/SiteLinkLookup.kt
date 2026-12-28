@@ -35,8 +35,9 @@ import java.net.URLDecoder
  * Link import's lookup: YFT's own YouTube, Facebook and TikTok adapters, signed out — no browser session, no cookie of
  * the user ([BrowserRequestContext] empty), the link sent only to its own site. YouTube's player script, when an
  * answer needs it, runs in quickjs-ng [qjs] (`QjsSolverEngine`); without it YouTube is asked only through the clients
- * that need none. A direct file link is checked with one byte for its size. The answer's files become [LinkOffer]s and
- * [LinkFormats.choose] picks one; a size the site does not state is read from its host (one byte).
+ * that need none. A direct file link is checked with one byte for its size. The answer's files become [LinkOffer]s,
+ * [LinkFormats.choose] picks the default and [LinkFormats.choices] the other qualities; a size the site does not state
+ * is read from its host (one byte) for the default at lookup and for another quality when its download starts.
  */
 class SiteLinkLookup(
     private val http: ExtractorHttpClient = UrlExtractorHttp(),
@@ -68,10 +69,12 @@ class SiteLinkLookup(
             is SiteExtractionResult.Failure -> LinkLook.Failed(failure(r.reason), r.reason.name.lowercase())
             is SiteExtractionResult.Success -> {
                 val offers = r.candidates.mapNotNull { offer(it, soundInside = target.site == LinkSite.TIKTOK) }
-                val chosen = LinkFormats.choose(offers.map { it.first }, target.height) ?: return LinkLook.Failed(LinkFailure.NO_FILE)
+                val all = offers.map { it.first }
+                val chosen = LinkFormats.choose(all, target.height) ?: return LinkLook.Failed(LinkFailure.NO_FILE)
                 val c = offers.first { it.first === chosen.offer }.second
                 val sized = sized(chosen)
-                LinkLook.Found(LinkFound(target.site, title(c), c.durationMillis?.takeIf { it > 0 }, sized))
+                val choices = LinkFormats.choices(all, chosen).map { if (it == chosen) sized else it }
+                LinkLook.Found(LinkFound(target.site, title(c), c.durationMillis?.takeIf { it > 0 }, sized, choices))
             }
         }
     }
@@ -87,7 +90,7 @@ class SiteLinkLookup(
     }
 
     /** The chosen files' sizes, read from their hosts when the site does not state them. */
-    private suspend fun sized(choice: LinkChoice): LinkChoice {
+    override suspend fun sized(choice: LinkChoice): LinkChoice {
         suspend fun size(f: LinkFile): LinkFile = if (f.bytes != null) f else
             (http.probe(f.url, f.headers, PROBE_MS) as? ExtractorProbeResult.Answered)?.totalBytes?.let { f.copy(bytes = it) } ?: f
         val o = choice.offer

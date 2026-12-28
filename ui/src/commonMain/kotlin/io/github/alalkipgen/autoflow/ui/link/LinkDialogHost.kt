@@ -1,5 +1,6 @@
 package io.github.alalkipgen.autoflow.ui.link
 
+import io.github.alalkipgen.autoflow.core.link.LinkChoice
 import io.github.alalkipgen.autoflow.core.link.LinkFailure
 import io.github.alalkipgen.autoflow.core.link.LinkSiteStatus
 import io.github.alalkipgen.autoflow.platform.FilePicker
@@ -23,7 +24,8 @@ import io.github.alalkipgen.autoflow.ui.i18n.UiText
 sealed interface LinkStep {
     data object Enter : LinkStep
     data object Looking : LinkStep
-    data class Found(val look: LinkImport.Look.Found) : LinkStep
+    /** [choice]: the quality picked, the default at first. */
+    data class Found(val look: LinkImport.Look.Found, val choice: LinkChoice = look.found.choice) : LinkStep
     /** [total] 0 = not known. */
     data class Downloading(val done: Long, val total: Long) : LinkStep
     /** [status]: a stopped site's own message; [needBytes]: what a too-big video needs. */
@@ -91,7 +93,10 @@ class LinkDialogHost(
 
     fun rights(on: Boolean) = _state.update { it?.copy(rights = on) }
 
-    /** Looks the link up; a known size that does not fit is refused here, before any download. */
+    /**
+     * Looks the link up. With one quality only, a known size that does not fit is refused here; with several, the check
+     * runs when a download starts, so a smaller quality can still be picked.
+     */
     fun look() {
         val s = _state.value ?: return
         val imp = import ?: return
@@ -101,7 +106,7 @@ class LinkDialogHost(
             val step = when (val r = imp.look(s.text)) {
                 is LinkImport.Look.Failed -> LinkStep.Failed(r.reason, r.status)
                 is LinkImport.Look.Found -> {
-                    val need = r.found.choice.bytes?.let(imp::need)
+                    val need = r.found.choice.bytes?.takeIf { r.found.choices.size == 1 }?.let(imp::need)
                     val free = imp.free()
                     if (need != null && free != null && free < need) LinkStep.Failed(LinkFailure.NO_SPACE, needBytes = need)
                     else LinkStep.Found(r)
@@ -111,22 +116,27 @@ class LinkDialogHost(
         }
     }
 
-    /** Downloads the found video; the finished file answers the pick. */
+    /** Picks another of the found qualities. */
+    fun quality(choice: LinkChoice) = _state.update { s ->
+        (s?.step as? LinkStep.Found)?.let { s.copy(step = it.copy(choice = choice)) } ?: s
+    }
+
+    /** Downloads the picked quality of the found video; the finished file answers the pick. */
     fun download() {
-        val found = (_state.value?.step as? LinkStep.Found)?.look ?: return
+        val picked = _state.value?.step as? LinkStep.Found ?: return
         val imp = import ?: return
-        val total = found.found.choice.bytes ?: 0L
+        val total = picked.choice.bytes ?: 0L
         _state.update { it?.copy(step = LinkStep.Downloading(0, total)) }
         job = scope.launch {
             var shown = -1L
-            val r = imp.download(found) { done, all ->
+            val r = imp.download(picked.look, picked.choice) { done, all ->
                 // At most one change per 1/200 of the file (or per MiB when the size is not known).
                 val step = if (all > 0) done * 200 / all else done shr 20
                 if (step != shown) { shown = step; _state.update { s -> s?.copy(step = LinkStep.Downloading(done, all)) } }
             }
             when (r) {
                 is LinkImport.Fetched.Ok -> answer?.complete(Answer.Downloaded(r.path))
-                is LinkImport.Fetched.Failed -> _state.update { it?.copy(step = LinkStep.Failed(r.reason)) }
+                is LinkImport.Fetched.Failed -> _state.update { it?.copy(step = LinkStep.Failed(r.reason, needBytes = r.needBytes)) }
             }
         }
     }

@@ -23,7 +23,7 @@ class VmLinkVideo(private val import: LinkImport, private val fs: FileSystem, pr
             is LinkImport.Look.Found -> look
             is LinkImport.Look.Failed -> return Got.Failed(failed(look.reason.name, look.detail))
         }
-        return when (val r = import.download(found, progress)) {
+        return when (val r = import.download(found, progress = progress)) {
             is LinkImport.Fetched.Failed -> Got.Failed(failed(r.reason.name, r.detail))
             is LinkImport.Fetched.Ok -> {
                 fs.createDirectories(keptDir)

@@ -6,6 +6,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import io.github.alalkipgen.autoflow.core.link.LinkChoice
 import io.github.alalkipgen.autoflow.core.link.LinkFailure
 import io.github.alalkipgen.autoflow.ui.components.AfText
 import io.github.alalkipgen.autoflow.ui.components.ButtonKind
@@ -13,9 +14,11 @@ import io.github.alalkipgen.autoflow.ui.components.GlassButton
 import io.github.alalkipgen.autoflow.ui.components.GlassCallout
 import io.github.alalkipgen.autoflow.ui.components.GlassDialog
 import io.github.alalkipgen.autoflow.ui.components.GlassDialogSurface
+import io.github.alalkipgen.autoflow.ui.components.GlassFilterChip
 import io.github.alalkipgen.autoflow.ui.components.GlassProgress
 import io.github.alalkipgen.autoflow.ui.components.GlassSwitchRow
 import io.github.alalkipgen.autoflow.ui.components.GlassTextField
+import io.github.alalkipgen.autoflow.ui.components.WrapRow
 import io.github.alalkipgen.autoflow.ui.i18n.LocalUiLanguage
 import io.github.alalkipgen.autoflow.ui.i18n.My
 import io.github.alalkipgen.autoflow.ui.i18n.UiLanguage
@@ -66,10 +69,16 @@ internal fun LinkSurface(s: LinkDialogState, host: LinkDialogHost) {
             }
             is LinkStep.Found -> {
                 step.look.found.title?.takeIf { it.isNotBlank() }?.let { AfText(it, Modifier.testTag("link-title"), bold = true, maxLines = 2, ellipsis = true) }
-                val choice = step.look.found.choice
-                val quality = choice.offer.height?.let { "${it}p" } ?: choice.container.uppercase()
+                val choice = step.choice
+                val choices = step.look.found.choices
+                if (choices.size > 1) WrapRow(Modifier.testTag("link-qualities")) {
+                    choices.forEach { c ->
+                        GlassFilterChip(quality(c), c.offer.height == choice.offer.height, { host.quality(c) },
+                            Modifier.testTag("link-quality-${quality(c)}"))
+                    }
+                }
                 val size = choice.bytes?.let(::sizeText) ?: tr(UiText.LINK_SIZE_UNKNOWN)
-                AfText(tr(UiText.LINK_FOUND, "quality" to quality, "size" to size), Modifier.testTag("link-found"))
+                AfText(tr(UiText.LINK_FOUND, "quality" to quality(choice), "size" to size), Modifier.testTag("link-found"))
             }
             is LinkStep.Downloading -> {
                 val finishing = step.total > 0 && step.done >= step.total
@@ -93,6 +102,8 @@ internal fun LinkSurface(s: LinkDialogState, host: LinkDialogHost) {
         }
     }
 }
+
+private fun quality(choice: LinkChoice): String = choice.offer.height?.let { "${it}p" } ?: choice.container.uppercase()
 
 /** Why a link failed, as the dialog says it. */
 fun failureText(reason: LinkFailure): UiText = when (reason) {
