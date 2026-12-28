@@ -50,7 +50,7 @@ class AndroidFilePicker(private val context: Context) : FilePicker {
         val cr = context.contentResolver
         val copied = PickedCopies.copyAll(
             uris.map { uri -> PickedCopies.Item({ extensionFor(uri, cr, extensions) }, { shownName(uri, cr) }, { cr.openInputStream(uri) }) },
-            File(context.cacheDir, "filepicker"),
+            copiesDir(),
         )
         return when {
             copied.paths.isNotEmpty() -> PlatformResult.Ok(copied.paths)
@@ -60,6 +60,10 @@ class AndroidFilePicker(private val context: Context) : FilePicker {
             else -> PlatformResult.Failed("Could not read the selected file")
         }
     }
+
+    override fun isTemporaryCopy(path: String): Boolean = isPickedCopy(copiesDir(), path)
+
+    private fun copiesDir() = File(context.cacheDir, PICKED_COPIES_DIR)
 
     /** Override this in the activity: launch the system file picker with an `ActivityResultLauncher`. */
     var launchPickIntent: (title: String, extensions: Set<String>, multiple: Boolean) -> Unit = { _, _, _ ->

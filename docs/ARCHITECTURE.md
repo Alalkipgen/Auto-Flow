@@ -378,6 +378,9 @@ CI job.
 
 - App data in `~/.autoflow` (Windows `%USERPROFILE%\.autoflow`); Android projects in the app's
   external files folder, backups in `Download/AutoFlow/`.
+- The Android file picker copies each pick into `cacheDir/filepicker`. Every caller copies the file on
+  (into the project or app storage) before saving its path, and app start deletes copies older than 24
+  hours that no setting still points to (none when `settings.json` cannot be read).
 - Sync is the user's (Syncthing or a folder copy). Artifacts never conflict; a `project.json`
   conflict keeps both and asks.
 - Keys: Windows DPAPI (`~/.autoflow/secrets.bin`), Android Keystore. Never serialized, logged or

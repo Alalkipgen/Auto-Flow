@@ -72,4 +72,34 @@ class PickedCopiesTest {
         assertTrue(job.isCancelled)
         assertEquals(emptyList(), dir.listFiles()!!.toList(), "no part file is left after a cancel")
     }
+
+    private fun aged(name: String, hoursAgo: Long, now: Long): File =
+        File(dir, name).apply { writeText("x"); setLastModified(now - hoursAgo * 60 * 60 * 1000) }
+
+    @Test fun copiesOlderThanADayAreDeletedAndNewerOnesKept() {
+        val now = System.currentTimeMillis()
+        val old = aged("old.mp4", 25, now)
+        val fresh = aged("fresh.ttf", 23, now)
+        assertEquals(1, prunePickedCopies(dir, emptyList(), now))
+        assertTrue(!old.exists() && fresh.exists())
+    }
+
+    @Test fun aCopyASettingStillPointsToIsKeptAndUnreadableSettingsKeepEverything() {
+        val now = System.currentTimeMillis()
+        val font = aged("font.ttf", 100, now)
+        val config = aged("models.json", 100, now)
+        val other = aged("other.srt", 100, now)
+        assertEquals(0, prunePickedCopies(dir, null, now))
+        assertTrue(other.exists())
+        // A saved path may be spelled another way; it is compared after resolving.
+        assertEquals(1, prunePickedCopies(dir, listOf(font.path, "${dir.path}/../${dir.name}/models.json"), now))
+        assertTrue(font.exists() && config.exists() && !other.exists())
+        assertEquals(0, prunePickedCopies(File(dir, "missing"), emptyList(), now))
+    }
+
+    @Test fun onlyFilesInTheCopiesFolderAreTemporary() {
+        assertTrue(isPickedCopy(dir, File(dir, "1.ttf").path))
+        assertTrue(!isPickedCopy(dir, File(dir.parentFile, "font.ttf").path))
+        assertTrue(!isPickedCopy(dir, "${dir.path}/../font.ttf"))
+    }
 }

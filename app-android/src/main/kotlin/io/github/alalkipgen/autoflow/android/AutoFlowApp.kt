@@ -5,9 +5,13 @@ import android.app.Application
 import android.content.Context
 import io.github.alalkipgen.autoflow.ai.registry.aiModule
 import io.github.alalkipgen.autoflow.android.ai.AiWorkerRegistry
+import io.github.alalkipgen.autoflow.platform.PICKED_COPIES_DIR
+import io.github.alalkipgen.autoflow.platform.prunePickedCopies
 import io.github.alalkipgen.autoflow.ui.di.uiModule
 import io.github.alalkipgen.autoflow.ui.jobs.RecapJobProcessor
 import io.github.alalkipgen.autoflow.ui.recap.RecapModel
+import io.github.alalkipgen.autoflow.ui.settings.SettingsStore
+import java.io.File
 import org.koin.android.ext.android.getKoin
 import org.koin.core.context.startKoin
 
@@ -38,10 +42,19 @@ class AutoFlowApp : Application() {
                     runCatching { (koin.getOrNull<io.github.alalkipgen.autoflow.core.recap.AiJobRunner>() as? io.github.alalkipgen.autoflow.android.ai.WorkManagerAiJobRunner)?.continueWaiting() }
                 }
             })
+            prunePickerCache()
             wired = true
         } catch (e: Exception) {
             CrashLog.record(this, Thread.currentThread(), e)
         }
+    }
+
+    /** Deletes old file picker copies in the cache, keeping any a setting still points to. */
+    private fun prunePickerCache() {
+        val settings = runCatching { getKoin().getOrNull<SettingsStore>() }.getOrNull()
+        val keep = settings?.takeIf { it.problem == null }?.state?.value?.let { it.fontPaths + listOfNotNull(it.modelsConfigPath) }
+        val dir = File(cacheDir, PICKED_COPIES_DIR)
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { prunePickedCopies(dir, keep) }
     }
 
     companion object {

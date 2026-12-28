@@ -99,6 +99,8 @@ On `main`, not yet released (CHANGELOG, Unreleased).
   expired link never turns into another quality (specs/link-import.md, Flow).
 - **Link import from Instagram**: Link gate on Linux (data-centre address) Instagram 10/10; VK 8/10, then
   7/10 after one fix round; Vimeo 0/10; X 0/10. Only Instagram has code (specs/link-import.md, Gate).
+- **Android picker cache**: fonts and model configs added in Settings are copied into app storage, and
+  old picker copies are deleted at app start (ARCHITECTURE.md › Storage, sync and security).
 
 ## Timing work
 
@@ -213,8 +215,6 @@ Each has a default in force until the owner decides.
 - **Expedited AI jobs on Android.** Ask Android to start AI jobs as expedited work, which allows more
   background starts within a quota? Default: no; a refused job pauses with Resume.
 - **Closing during a render.** Ask "Stop the render and close?" first? Default: no; closing stops it.
-- **Picker copies on Android.** Delete the picker's copies in the cache after 24 hours? Only once
-  every caller is known to copy the file into its project. Default: kept.
 - **Late suggested lyric times.** Clamp a suggested lyric start to the song's length? It changes saved
   timings. Default: no; only the storyboard split guards against it.
 - **Windows signing.** Unsigned for v1.0.0; a free open-source certificate (SignPath Foundation, one

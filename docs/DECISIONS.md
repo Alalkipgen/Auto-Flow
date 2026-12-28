@@ -106,6 +106,9 @@ A change to a decision is a new line here, in the same pull request as the code.
   is the only time artifacts are deleted, after an explicit confirmation. (2026-11-20)
 - **Project storage and backup.** Android keeps projects in the app's external files folder, with
   Backup and Restore as a zip in `Download/AutoFlow/`. (2026-11-11)
+- **Picked files that settings point to are kept.** A font or model config picked on Android is copied into
+  app storage before its path is saved, and the picker's cache copies older than 24 hours are deleted at app
+  start, except any an older install's settings still use. Why: the cache grew without limit. (2026-12-28)
 - **Thumbnails are cache.** Taken with ffmpeg, kept in the app cache outside every project, never an
   artifact. (2026-11-21)
 - **Render package.** One project with only what its render needs, as a zip that another phone, PC or

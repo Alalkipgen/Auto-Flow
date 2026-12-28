@@ -30,6 +30,8 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 data class GeminiDiagnosticRun(val id: String, val label: UiText)
 
@@ -106,6 +108,8 @@ class SettingsModel(
     val diagnosticReport: DiagnosticReport? = null,
     /** What the AI calls learned about each Gemini key (refused, daily limits); null = no marks (tests, previews). */
     private val geminiKeys: GeminiKeys? = null,
+    /** Keeps files picked for a setting when the picker's copy is temporary; null = no app folder. */
+    private val keptFiles: SettingsFiles? = null,
 ) {
     val appSettings: StateFlow<AppSettings> get() = settings.state
 
@@ -284,12 +288,21 @@ class SettingsModel(
     fun openVlcDownload() = done(urls.open(VLC_DOWNLOAD_URL).text(null))
 
     suspend fun addFonts() = picked(picker.pickFiles(UiText.ADD_FONTS_PICKER.text(language()), setOf("ttf", "otf"), multiple = true)) { fonts ->
-        change { s -> s.copy(fontPaths = (s.fontPaths + fonts).distinct()) }
+        val kept = fonts.mapNotNull { lasting(it, SettingsFiles::keepFont) }
+        if (kept.isNotEmpty()) change { s -> s.copy(fontPaths = (s.fontPaths + kept).distinct()) }
+        if (kept.size < fonts.size) report(UiNotice(UiText.CANNOT_READ_FILE))
     }
 
     fun removeFont(path: String) = change { it.copy(fontPaths = it.fontPaths - path) }
 
-    suspend fun browseModelsConfig() = picked(picker.pickFiles(UiText.CHOOSE_MODELS.text(language()), setOf("json"))) { setModelsConfigPath(it.first()) }
+    suspend fun browseModelsConfig() = picked(picker.pickFiles(UiText.CHOOSE_MODELS.text(language()), setOf("json"))) { files ->
+        val kept = lasting(files.first(), SettingsFiles::keepModelsConfig)
+        if (kept != null) setModelsConfigPath(kept) else report(UiNotice(UiText.CANNOT_READ_FILE))
+    }
+
+    /** The path to save for a picked file: itself, or a copy in the app folder when it is only temporary. */
+    private suspend fun lasting(path: String, keep: SettingsFiles.(String) -> String?): String? =
+        if (!picker.isTemporaryCopy(path)) path else keptFiles?.let { withContext(Dispatchers.Default) { it.keep(path) } }
 
     fun setModelsConfigPath(path: String?) = change(note = UiNotice(UiText.MODEL_RESTART)) {
         it.copy(modelsConfigPath = path?.trim()?.ifEmpty { null })
@@ -307,7 +320,7 @@ class SettingsModel(
 
     private fun report(notice: UiNotice) = done(notice.text(UiLanguage.ENGLISH), notice)
 
-    private fun <T> picked(result: PlatformResult<T?>, use: (T) -> Unit) {
+    private inline fun <T> picked(result: PlatformResult<T?>, use: (T) -> Unit) {
         when (result) {
             is PlatformResult.Ok -> result.value?.takeUnless { it is List<*> && it.isEmpty() }?.let(use)
             is PlatformResult.Failed -> done(result.reason)
