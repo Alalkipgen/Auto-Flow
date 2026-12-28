@@ -9,6 +9,33 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
+/** The folder in Android's cache that holds the picker's copies. */
+const val PICKED_COPIES_DIR = "filepicker"
+
+/** A copy older than this is deleted when the app starts. */
+const val PICKED_COPY_KEEP_MS = 24 * 60 * 60 * 1000L
+
+/** True when [path] is a file directly in [dir] (links followed). */
+fun isPickedCopy(dir: File, path: String): Boolean =
+    runCatching { File(path).canonicalFile.parentFile == dir.canonicalFile }.getOrDefault(false)
+
+/**
+ * Deletes the files in [dir] last changed more than [PICKED_COPY_KEEP_MS] ago, except those in [keep] (paths the
+ * settings still use). A null [keep] (the settings could not be read) deletes nothing. Never throws; returns how many
+ * were deleted.
+ */
+fun prunePickedCopies(dir: File, keep: Collection<String>?, nowMs: Long = System.currentTimeMillis()): Int {
+    if (keep == null) return 0
+    return runCatching {
+        val kept = keep.map { File(it).canonicalPath }.toSet()
+        dir.listFiles().orEmpty().count { f ->
+            runCatching {
+                f.isFile && nowMs - f.lastModified() > PICKED_COPY_KEEP_MS && f.canonicalPath !in kept && f.delete()
+            }.getOrDefault(false)
+        }
+    }.getOrDefault(0)
+}
+
 /**
  * Copies picked files (an Android content URI cannot be read as a path) into a cache folder as plain files. The copy
  * runs on the IO dispatcher, never on the caller's (often the main) thread, so a large movie does not freeze the app;

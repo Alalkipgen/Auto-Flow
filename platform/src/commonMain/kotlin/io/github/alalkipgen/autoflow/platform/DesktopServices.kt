@@ -34,6 +34,9 @@ interface FilePicker {
      */
     suspend fun pickVideo(title: String, startDir: String? = null): PlatformResult<List<String>> =
         pickFiles(title, MediaTypes.VIDEO_EXTENSIONS, multiple = false, startDir = startDir)
+
+    /** True when [path] is the picker's own temporary copy (Android's cache): copy it before saving its path. */
+    fun isTemporaryCopy(path: String): Boolean = false
 }
 
 /** True for absolute `http`/`https` URLs with a host; the only kind [UrlOpener] opens. */

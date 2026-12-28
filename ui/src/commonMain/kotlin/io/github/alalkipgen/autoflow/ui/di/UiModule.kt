@@ -409,6 +409,7 @@ val uiModule = module {
             checkEverything = getOrNull(),
             diagnosticReport = getOrNull(),
             geminiKeys = registry.geminiKeys,
+            keptFiles = dirs?.let { io.github.alalkipgen.autoflow.ui.settings.SettingsFiles(fs, it.root) },
         )
     }
 }
