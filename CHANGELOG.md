@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Paused jobs**: a paused AI job (for example a script that stopped at the free-tier limit) now has **Cancel** on its Jobs card, and long-press (or right-click) removes it from history; either way the Needs-you badge clears.
+
 ## v1.2.0
 
 - **Voice pace**: Movie Recap learns how fast each voice really speaks. After **Speak all** and after a recap video is made, the current takes of the project give the voice its syllables per second (a project needs at least 30 s of speech); **✨ Write script** then asks for as many syllables as that voice says in each scene (3–5 a second, 4 until the voice is measured), lint's Too long checks the story at the same rate, and the Fit check shows "Voice pace: Nilar 4.5 syllables/s (measured)". Faster voices such as Thiha get fuller scripts instead of stopping short of the scene. There is no setting; Dubbing and cost estimates are unchanged.

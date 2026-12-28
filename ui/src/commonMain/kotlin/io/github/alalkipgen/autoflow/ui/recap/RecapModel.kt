@@ -296,7 +296,7 @@ class RecapModel(
     internal val runnerJobs: StateFlow<List<AiJob>> = jobs?.jobs ?: MutableStateFlow(emptyList())
     internal fun cancelVoiceRun(id: String) = scope.launch {
         val job = runnerJobs.value.firstOrNull { it.id == id && it.project == session.open?.dir && it.kind == AiJobKind.TTS_ALL }
-        if (job?.state in setOf(AiJobState.QUEUED, AiJobState.RUNNING)) jobs?.cancel(id)
+        if (job?.state in setOf(AiJobState.QUEUED, AiJobState.RUNNING, AiJobState.PAUSED)) jobs?.cancel(id)
     }
     internal fun resumeVoiceRun(id: String) = scope.launch {
         val job = runnerJobs.value.firstOrNull { it.id == id && it.project == session.open?.dir && it.kind == AiJobKind.TTS_ALL }

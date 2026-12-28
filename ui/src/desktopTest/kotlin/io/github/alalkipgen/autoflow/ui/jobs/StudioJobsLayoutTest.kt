@@ -217,8 +217,6 @@ class StudioJobsWorkflowTest {
                     fun click(tag: String) = onNodeWithTag(tag).assertIsDisplayed().performMouseInput { click() }
                     waitUntil(timeoutMillis = 5_000) { runner.history.value.size == 3 }
                     assertEquals(-2, jobsBadgeValue(runner.history.value))
-                    hold("paused")
-                    onNodeWithTag("job-card-paused-remove-menu").assertDoesNotExist()
                     // A tap outside the history menu closes it; nothing is removed.
                     hold("failed")
                     onAllNodes(isRoot())[1].performMouseInput { click(androidx.compose.ui.geometry.Offset(5f, 5f)) }
@@ -235,6 +233,11 @@ class StudioJobsWorkflowTest {
                     click("job-card-cancelled-remove-confirm")
                     waitUntil(timeoutMillis = 5_000) { runner.history.value.size == 1 }
                     assertEquals(listOf(paused), AiJobStore(h.fs, path).loadAll())
+                    hold("paused")
+                    click("job-card-paused-remove-menu")
+                    click("job-card-paused-remove-confirm")
+                    waitUntil(timeoutMillis = 5_000) { runner.history.value.isEmpty() }
+                    assertEquals(0, jobsBadgeValue(runner.history.value))
                     val history = RenderHistory(h.fs, h.root.path)
                     val render = ExportRun(project, Quality.PREVIEW, "render-id", output.path, RenderState.Done(output.path, 1, 2, null))
                     val row = jobRows(null, render, null, emptyList()).single()
@@ -244,6 +247,59 @@ class StudioJobsWorkflowTest {
                         listOf(row.copy(status = StudioStatus.RUNNING)).withoutRemovedRenders(history.removedIds.value))
                     assertEquals("disposable previous result", output.readText())
                     assertEquals(before, h.bytes())
+                } finally { scope.cancel() }
+            }
+        }
+
+    @Test fun aPausedScriptRunCanBeCancelledOrRemovedAndTheBadgeClears() =
+        runDesktopComposeUiTest(width = 412, height = 760) {
+            ExportHarness().use { h ->
+                val path = File(h.root, "paused-jobs").path
+                val store = AiJobStore(h.fs, path)
+                val project = h.fixture.dir.path
+                val before = h.bytes()
+                // A Quick Recap script that stopped at the free-tier limit: no items, so nothing offers Resume.
+                val cancelMe = AiJob("script-cancel", AiJobKind.SCRIPT, project, state = AiJobState.PAUSED, error = "QA free tier limit")
+                val removeMe = cancelMe.copy(id = "script-remove")
+                listOf(cancelMe, removeMe).forEach(store::save)
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+                val runner = DesktopAiJobRunner(store, scope)
+                val actions = JobsActions(scope, runner = runner)
+                try {
+                    setContent {
+                        val jobs by runner.history.collectAsState()
+                        val rows = jobRows(null, null, null, jobs)
+                        StudioV2Shell(StudioV2Dest.JOBS, {}, jobsBadgeValue(rows), 412f) {
+                            JobsScreen(rows, scope, {}, actions = actions)
+                        }
+                    }
+                    fun click(tag: String) = onNodeWithTag(tag).assertIsDisplayed().performMouseInput { click() }
+                    fun needsYou(n: Int) = onNodeWithTag("jobs-badge", useUnmergedTree = true).assert(
+                        SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,
+                            "${UiText.V3_JOBS_NEEDS_YOU.text(UiLanguage.ENGLISH)} $n"))
+                    waitUntil(timeoutMillis = 5_000) { runner.history.value.size == 2 }
+                    needsYou(2)
+                    onNodeWithTag("job-resume-script-cancel").assertDoesNotExist()
+                    onNodeWithTag("job-cancel-script-cancel").performScrollTo()
+                    click("job-cancel-script-cancel")
+                    waitUntil(timeoutMillis = 5_000) { store.load("script-cancel")?.state == AiJobState.CANCELLED }
+                    waitForIdle()
+                    onNodeWithTag("job-cancel-script-cancel").assertDoesNotExist()
+                    needsYou(1)
+                    onNodeWithTag("jobs-group-FINISHED").assertExists()
+
+                    onNodeWithTag("job-card-script-remove").performScrollTo()
+                        .performTouchInput { longClick(topCenter + androidx.compose.ui.geometry.Offset(0f, 20f)) }
+                    click("job-card-script-remove-remove-menu")
+                    click("job-card-script-remove-remove-confirm")
+                    waitUntil(timeoutMillis = 5_000) { runner.history.value.none { it.id == "script-remove" } }
+                    waitForIdle()
+                    onNodeWithTag("job-card-script-remove").assertDoesNotExist()
+                    onNodeWithTag("jobs-badge", useUnmergedTree = true).assertDoesNotExist()
+                    assertEquals("{\"removed\":true}", File(path, "script-remove.json").readText())
+                    runBlocking { runner.recordForeground(removeMe); runner.enqueue(removeMe) }
+                    assertEquals(AiJobStore.Read.Removed, AiJobStore(h.fs, path).read("script-remove"))
+                    assertEquals(before, h.bytes(), "only the job record changes")
                 } finally { scope.cancel() }
             }
         }

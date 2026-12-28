@@ -65,6 +65,15 @@ class JobRowsTest {
             assertNull(jobRows(null, null, null, listOf(job.copy(items = emptyList()))).single().resumeCount)
         }
     }
+    @Test fun aPausedRunCanBeCancelledButIsNotRunning() {
+        val script = AiJob("script", AiJobKind.SCRIPT, "/p/A.autoflow", state = AiJobState.PAUSED)
+        val row = jobRows(null, null, null, listOf(script)).single()
+        assertTrue(row.canCancel)
+        assertFalse(row.running)
+        assertEquals(JobGroup.NEEDS_YOU, row.group)
+        assertEquals(-1, jobsBadgeValue(listOf(script)))
+        assertEquals(0, jobsBadgeValue(listOf(script.copy(state = AiJobState.CANCELLED))))
+    }
     @Test fun failedRenderKeepsProjectAndReasonWhileCancelledIsNotDone() {
         val failed = jobRows(null, run(RenderState.Failed("retained failure")), null, emptyList()).single()
         assertEquals("/p/Ngam.autoflow", failed.projectDir)

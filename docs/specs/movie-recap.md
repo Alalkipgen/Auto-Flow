@@ -147,7 +147,8 @@ outline → script → clip matcher → Smart Fit. Nothing after the ledger runs
   be saved (disk full, no permission) says so and adds no take.
 - **Voice lock:** the first TTS take sets the model, voice and language; `speak()` uses exactly the
   lock. A busy model (429 / 5xx after retries) pauses the job ("<model> is busy · Resume"); an
-  unknown model fails it. The app never changes model or voice by itself. Change voice… lists the
+  unknown model fails it. A paused job, also a paused script run (which has no Resume), can be
+  cancelled or removed in Jobs. The app never changes model or voice by itself. Change voice… lists the
   takes that would become Different voice and offers to re-speak them or keep them.
 - **Speak all** is one resumable job; a block with a current take, or a film moment, counts as done. It goes at the voice
   lock's pace: an Edge lock at `tts.edge.rpm` (20 a minute), a Gemini lock at 3 a minute.

@@ -43,7 +43,7 @@ class JobsActions(
         ((if (row.source == JobSource.MEDIA) task(row)?.state else run(row)?.state) as? RenderState.Done)?.output
     fun canResume(row: JobRow) = !row.projectDeleted && row.aiJobId !in pending && ai(row)?.canResume() == true
     fun canCancel(row: JobRow): Boolean = when (row.source) {
-        JobSource.AI -> ai(row)?.state in listOf(AiJobState.QUEUED, AiJobState.RUNNING)
+        JobSource.AI -> ai(row)?.state in listOf(AiJobState.QUEUED, AiJobState.RUNNING, AiJobState.PAUSED)
         JobSource.RECAP -> recap?.state?.value?.let { it.projectDir == row.projectDir && (it.scriptRunId ?: it.job) == row.jobId && it.job == RecapModel.WRITING } == true
         JobSource.RECAP_VOICE -> recap?.canCancelForegroundVoice(row.jobId) == true
         JobSource.RENDER -> run(row)?.state.let { it == RenderState.Queued || it is RenderState.Running }
@@ -70,9 +70,9 @@ class JobsActions(
             finally { pending = pending - id }
         }
     }
-    fun canRemoveFinished(row: JobRow): Boolean = row.finished && row.aiJobId !in pending && when (row.source) {
-        JobSource.AI -> runner?.supportsHistoryRemoval == true && ai(row)?.state?.finished == true
-        JobSource.RENDER -> run(row)?.state?.finished == true && renderHistory != null && row.identity !in renderHistory.removedIds.value
+    fun canRemoveFinished(row: JobRow): Boolean = row.aiJobId !in pending && when (row.source) {
+        JobSource.AI -> runner?.supportsHistoryRemoval == true && ai(row)?.state?.removable == true
+        JobSource.RENDER -> row.finished && run(row)?.state?.finished == true && renderHistory != null && row.identity !in renderHistory.removedIds.value
         else -> false
     }
 

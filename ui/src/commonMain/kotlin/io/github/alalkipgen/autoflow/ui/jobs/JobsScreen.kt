@@ -151,7 +151,7 @@ fun jobRows(recap: RecapUiState?, render: ExportRun?, storyboard: JobState?, ai:
         add(
             JobRow(
                 JobSource.AI, "${aiKindLabel(job.kind, language)} — ${aiStateLabel(job.state, language)}", detail,
-                progress = progress, running = active, failed = job.state == AiJobState.FAILED, canCancel = active, aiJobId = job.id,
+                progress = progress, running = active, failed = job.state == AiJobState.FAILED, canCancel = active || job.state == AiJobState.PAUSED, aiJobId = job.id,
                 timedRun = timed, indeterminate = timed && progress == null && job.state == AiJobState.RUNNING, projectIdentity = job.projectIdentity,
                 projectDir = job.project, jobId = job.id, resumeCount = job.items.size.takeIf { job.canResume() }, aiKind = job.kind,
                 kindLabel = aiKindLabel(job.kind, language), reason = jobErrorText(job.error, language)?.takeIf { it.isNotBlank() },
@@ -290,8 +290,8 @@ internal fun rememberJobsActions(scope: CoroutineScope): JobsActions {
  * Studio v2 Jobs screen (DESIGN.md panel 3): title with the group counts, then Running (thumbnail, title,
  * kind · detail · live timing, progress), Needs you (warning / error cards with the plain reason; Resume remaining /
  * Retry) and Finished (thumbnail, file actions where the platform has them). Every job keeps its "Open" to the screen
- * it belongs to ([onOpen]) and Cancel where the job supports it; finished jobs keep long-press / right-click → remove
- * from history. [thumbSource] reads a project's recorded source for the thumbnail (read-only). One column ≤ 720 dp.
+ * it belongs to ([onOpen]) and Cancel where the job supports it (a paused AI job too); finished jobs and paused AI jobs
+ * keep long-press / right-click → remove from history. [thumbSource] reads a project's recorded source for the thumbnail (read-only). One column ≤ 720 dp.
  */
 @Composable
 fun JobsScreen(

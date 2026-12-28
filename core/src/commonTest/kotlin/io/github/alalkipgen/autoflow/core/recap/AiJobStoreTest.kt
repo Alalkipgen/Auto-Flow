@@ -94,15 +94,31 @@ class AiJobStoreTest {
         assertEquals(AiJobState.CANCELLED, loaded?.state)
     }
 
-    @Test fun terminalHistoryOnlyAndStaleWritesCannotBringItBack() {
+    @Test fun aRemovedPausedScriptRunStaysRemoved() {
+        val fs = InMemoryFileSystem()
+        val store = AiJobStore(fs, "/jobs")
+        val paused = job("script-1").copy(kind = AiJobKind.SCRIPT, items = emptyList(), state = AiJobState.PAUSED,
+            error = AiJobExecutor.BACKGROUND_REFUSED)
+        store.save(paused)
+        assertTrue(store.removeFinished(paused.id, paused.project))
+        assertEquals(AiJobStore.Read.Removed, store.read(paused.id))
+        store.save(paused)
+        assertNull(store.update(paused.id) { it.copy(state = AiJobState.QUEUED) })
+        assertEquals(AiJobStore.Enqueue(paused.id, false), store.prepareEnqueue(paused))
+        assertEquals(AiJobStore.Read.Removed, store.read(paused.id))
+        assertTrue(AiJobStore(fs, "/jobs").loadAll().isEmpty())
+    }
+
+    @Test fun finishedOrPausedHistoryOnlyAndStaleWritesCannotBringItBack() {
         val fs = InMemoryFileSystem()
         val store = AiJobStore(fs, "/jobs")
         for (state in AiJobState.entries) {
             val j = job(state.name).copy(state = state)
             store.save(j)
             assertFalse(store.removeFinished(j.id, "wrong project"))
-            assertEquals(state.finished, store.removeFinished(j.id, j.project))
-            if (state.finished) {
+            val removable = state.finished || state == AiJobState.PAUSED
+            assertEquals(removable, store.removeFinished(j.id, j.project))
+            if (removable) {
                 assertEquals("""{"removed":true}""", fs.read("/jobs/${j.id}.json").decodeToString())
                 store.save(j)
                 assertFalse(store.prepareEnqueue(j).shouldLaunch)
@@ -111,7 +127,7 @@ class AiJobStoreTest {
         }
         assertFalse(store.removeFinished("../outside", "projects/p1"))
         val reopened = AiJobStore(fs, "/jobs")
-        assertEquals(setOf(AiJobState.QUEUED, AiJobState.RUNNING, AiJobState.PAUSED), reopened.loadAll().map { it.state }.toSet())
+        assertEquals(setOf(AiJobState.QUEUED, AiJobState.RUNNING), reopened.loadAll().map { it.state }.toSet())
         assertTrue(reopened.damaged().isEmpty())
     }
 

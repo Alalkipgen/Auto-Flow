@@ -252,6 +252,8 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
   items; finished items are kept and never sent again. When Android will not start a queued job in the
   background, or stops one at its 6-hour background limit, `AiWorker` pauses it with the reason (and a
   notification for the limit); it continues by itself when the app opens (`ContinueOnOpen`), or with Resume.
+  Any job that is not done can be cancelled, a paused one too; removing a finished or paused job from history
+  keeps only an id tombstone, so no later save, resume or continue-on-open brings it back.
 - **Run budget.** A confirm card shows requests and ≈ tokens before every paid run. Text runs (Write
   script, Translate, Storyboard) count the prompts they would send (`RecapScriptGenerator.estimate`,
   `StoryboardGenerator.estimate`) and Gemini voices the speech of each line (`CostEstimate.speech`); the
