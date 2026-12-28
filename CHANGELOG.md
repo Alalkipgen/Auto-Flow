@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Link import safety**: links to this computer or its local network are refused, a link's cookie and sign-in stay with its own site, and a host that answers ranges wrongly fails the download instead of looping or leaving an empty file.
+- **Render package**: a file read from a package stops at 16 MB even when the zip states a smaller size.
 - **Closing during a render** (Windows and Linux): closing the window while a video renders, or waits to render, now asks **Stop the render and close?**; with nothing rendering it closes at once.
 - **Background picture**: the first tap on **Image** opens the picture picker; cancelling it keeps the background as it was.
 - **AI jobs on Android**: Android is asked to start them as expedited work, so a queued job waits less; one it refuses still pauses with Resume.

@@ -20,8 +20,8 @@ import kotlinx.coroutines.withContext
  * Link import's downloads (docs/specs/link-import.md, Downloads): every request asks for a range of at most
  * [RANGE_BYTES] (YouTube's media hosts need it; the same rule everywhere), into `<to>.part`, which a later try goes on
  * from; each request is tried [TRIES] times with a growing pause. HTTP 403 or 410 is [LinkFetch.Expired] (the signed
- * link ran out: one fresh lookup), a full disk [LinkFailure.NO_SPACE]. The headers go to the file's own site only: a
- * redirect to another site goes on without its cookie.
+ * link ran out: one fresh lookup), a full disk [LinkFailure.NO_SPACE]. A redirect to another site goes on without the
+ * cookie and the sign-in. An answer whose range does not fit restarts the file once, then fails.
  */
 class RangedDownloader(
     private val connect: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
@@ -38,6 +38,7 @@ class RangedDownloader(
             if (total != null && part.length() > total) part.delete()
             var have = if (part.isFile) part.length() else 0L
             progress(have)
+            var restarts = 0
             while (total == null || have < total) {
                 ensureActive()
                 val end = have + RANGE_BYTES - 1
@@ -47,6 +48,7 @@ class RangedDownloader(
                     is Range.Expired -> return@withContext LinkFetch.Expired
                     is Range.Refused -> return@withContext LinkFetch.Failed(LinkFailure.NETWORK, "HTTP ${got.code}")
                     is Range.Restart -> { // the server ignored the range: start again from zero, where it sends the whole file
+                        if (++restarts > 1) return@withContext LinkFetch.Failed(LinkFailure.NETWORK, "range not honoured")
                         part.delete(); have = 0L; progress(0); continue
                     }
                     is Range.Wrote -> {
@@ -59,6 +61,7 @@ class RangedDownloader(
                 }
             }
             if (total != null && part.length() != total) return@withContext LinkFetch.Failed(LinkFailure.NETWORK, "size ${part.length()} of $total")
+            if (part.length() == 0L) return@withContext LinkFetch.Failed(LinkFailure.NETWORK, "empty file")
             try {
                 Files.move(part.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
             } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
@@ -111,10 +114,7 @@ class RangedDownloader(
                 c.useCaches = false
                 c.connectTimeout = 20_000
                 c.readTimeout = 30_000
-                val sameSite = UrlExtractorHttp.sameSite(site, url.host)
-                file.headers.forEach { (k, v) ->
-                    if ((sameSite || !k.equals("Cookie", true)) && k.isNotBlank() && v.isNotBlank()) c.setRequestProperty(k, v)
-                }
+                with(UrlExtractorHttp) { c.setHeaders(hopHeaders(file.headers, sameSite(site, url.host))) }
                 if (c.getRequestProperty("User-Agent") == null) c.setRequestProperty("User-Agent", UrlExtractorHttp.USER_AGENT)
                 c.setRequestProperty("Range", "bytes=$from-$to")
                 c.setRequestProperty("Accept-Encoding", "identity")
@@ -127,17 +127,22 @@ class RangedDownloader(
                     }
                     code == 403 || code == 410 -> return Range.Expired
                     code == 206 -> {
-                        val cr = c.getHeaderField("Content-Range")
-                        val start = cr?.substringAfter("bytes ", "")?.substringBefore('-')?.trim()?.toLongOrNull() ?: from
-                        if (start != from) return Range.Restart
-                        return Range.Wrote(UrlExtractorHttp.total(cr), append(c, part, alive, append = true))
+                        val range = contentRange(c.getHeaderField("Content-Range"))
+                        // Without a matching range the bytes cannot be placed; from zero there is nothing to restart.
+                        if (range?.start != from) return if (from == 0L) Range.Refused(code) else Range.Restart
+                        return Range.Wrote(range.total, append(c, part, alive, append = true))
                     }
                     code == 200 -> {
                         if (from != 0L) return Range.Restart
                         val n = append(c, part, alive, append = false)
                         return Range.Wrote(c.contentLengthLong.takeIf { it >= 0 } ?: n, n, whole = true)
                     }
-                    code == 416 -> return Range.Wrote(from, 0)
+                    code == 416 -> {
+                        // Past the end: complete only when bytes were saved and the host's size is what was saved.
+                        if (from == 0L) return Range.Refused(code)
+                        val size = UrlExtractorHttp.total(c.getHeaderField("Content-Range"))
+                        return if (size == null || size == from) Range.Wrote(from, 0) else Range.Restart
+                    }
                     else -> return Range.Refused(code)
                 }
             } finally {
@@ -145,6 +150,18 @@ class RangedDownloader(
             }
         }
         return Range.Refused(310)
+    }
+
+    private class ContentRange(val start: Long, val total: Long?)
+
+    /** `bytes <start>-<end>/<total or *>`; null for a missing or broken header. */
+    private fun contentRange(header: String?): ContentRange? {
+        val (from, to, size) = CONTENT_RANGE.matchEntire(header?.trim() ?: return null)?.destructured ?: return null
+        val start = from.toLongOrNull() ?: return null
+        val end = to.toLongOrNull()?.takeIf { it >= start } ?: return null
+        if (size == "*") return ContentRange(start, null)
+        val total = size.toLongOrNull()?.takeIf { it > end } ?: return null
+        return ContentRange(start, total)
     }
 
     /** The answer's body onto [part]; the bytes written. */
@@ -171,5 +188,6 @@ class RangedDownloader(
         const val RANGE_BYTES = 10L * 1024 * 1024
         const val TRIES = 3
         private val RETRY_CODES = setOf(0, 408, 429, 500, 502, 503, 504)
+        private val CONTENT_RANGE = Regex("""bytes\s+(\d+)-(\d+)\s*/\s*(\d+|\*)""", RegexOption.IGNORE_CASE)
     }
 }

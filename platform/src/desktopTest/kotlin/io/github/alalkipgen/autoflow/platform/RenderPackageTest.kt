@@ -2,13 +2,16 @@ package io.github.alalkipgen.autoflow.platform
 
 import java.io.File
 import java.nio.file.Files
+import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
@@ -186,5 +189,27 @@ class RenderPackageTest {
         assertEquals(before, File(dir, "project.json").readText())
         assertEquals("{}", File(dir, "project.json.bak").readText())
         assertFalse(tmp.list()!!.any { it.startsWith(".package-") })
+    }
+
+    @Test
+    fun aFileLargerThanItsStatedSizeIsNotReadWhole() = runTest {
+        val zip = File(tmp, "lying.zip")
+        ZipOutputStream(zip.outputStream()).use { z ->
+            z.putNextEntry(ZipEntry("Film.autoflow/render.json"))
+            val block = ByteArray(1 shl 20)
+            repeat(17) { z.write(block) }
+            z.closeEntry()
+        }
+        // The central directory's uncompressed size (offset 24 of its header), rewritten to 10 bytes.
+        val bytes = zip.readBytes()
+        val header = (bytes.size - 4 downTo 0).first {
+            bytes[it] == 'P'.code.toByte() && bytes[it + 1] == 'K'.code.toByte() && bytes[it + 2] == 1.toByte() && bytes[it + 3] == 2.toByte()
+        }
+        byteArrayOf(10, 0, 0, 0).copyInto(bytes, header + 24)
+        zip.writeBytes(bytes)
+        assertEquals(10L, ZipFile(zip).use { it.entries().nextElement().size })
+
+        val got = assertIs<PlatformResult.Ok<ByteArray?>>(JvmRenderPackages().read(zip.path, "render.json"))
+        assertNull(got.value)
     }
 }

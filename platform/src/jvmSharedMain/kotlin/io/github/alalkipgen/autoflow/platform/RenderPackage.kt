@@ -1,7 +1,9 @@
 package io.github.alalkipgen.autoflow.platform
 
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
+import java.io.InputStream
 import java.io.RandomAccessFile
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
@@ -181,10 +183,23 @@ class JvmRenderPackages(private val now: () -> Instant = Instant::now) : RenderP
         try {
             ZipFile(zipPath).use { z ->
                 val entry = z.entries().asSequence().firstOrNull { e -> !e.isDirectory && e.name.split('/').let { it.size == 2 && it[1] == name } }
-                PlatformResult.Ok(entry?.takeIf { it.size in 0..MAX_READ }?.let { e -> z.getInputStream(e).use { it.readBytes() } })
+                // The size a zip states is not trusted: the read stops at the cap too.
+                PlatformResult.Ok(entry?.takeIf { it.size in 0..MAX_READ }?.let { e -> z.getInputStream(e).use(::readCapped) })
             }
         } catch (e: Exception) {
             PlatformResult.Failed("This package cannot be opened: ${e.message ?: e::class.simpleName}")
+        }
+    }
+
+    /** [input] in full, or null once it gives more than [MAX_READ] bytes. */
+    private fun readCapped(input: InputStream): ByteArray? {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val n = input.read(buffer)
+            if (n < 0) return out.toByteArray()
+            if (out.size() + n > MAX_READ) return null
+            out.write(buffer, 0, n)
         }
     }
 
