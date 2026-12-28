@@ -2700,8 +2700,8 @@ enum class UiText(val en: String, val my: String?) {
     V3_OCR_OLD_JOB("This reading was started by an older version of the app. Read the subtitles again.", "ဒီဖတ်တာကို app ဗားရှင်းအဟောင်းနဲ့ စခဲ့တာပါ။ စာတန်း ပြန်ဖတ်ပါ။"),
     THUMBNAIL_FRAME_AT("frame at {time}", "{time} မှ ပုံ"),
     // Link import (docs/specs/link-import.md): a video from a pasted link, or a picked file as before.
-    LINK_HINT("Paste a YouTube, Facebook, TikTok, Instagram or VK link, or a link to a video file. Or pick a file as before.",
-        "YouTube၊ Facebook၊ TikTok၊ Instagram၊ VK လင့်ခ် (သို့) ဗီဒီယိုဖိုင် လင့်ခ်ကို ထည့်ပါ။ (သို့) အရင်လို ဖိုင်ကနေ ရွေးပါ။"),
+    LINK_HINT("Paste a YouTube, Facebook, TikTok or Instagram link, or a link to a video file. Or pick a file as before.",
+        "YouTube၊ Facebook၊ TikTok၊ Instagram လင့်ခ် (သို့) ဗီဒီယိုဖိုင် လင့်ခ်ကို ထည့်ပါ။ (သို့) အရင်လို ဖိုင်ကနေ ရွေးပါ။"),
     LINK_FIELD("Video link", "ဗီဒီယို လင့်ခ်"),
     LINK_RIGHTS("This is a video I own or may use", "ဒီဗီဒီယိုက ကိုယ်ပိုင်တာ (သို့) သုံးခွင့်ရှိတာပါ"),
     LINK_LOOK("Look up", "ရှာမယ်"),

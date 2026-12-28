@@ -160,6 +160,5 @@
   "linkSites": { "youtube": { "on": true, "messageMy": "", "messageEn": "" },
                  "facebook": { "on": true, "messageMy": "", "messageEn": "" },
                  "tiktok": { "on": true, "messageMy": "", "messageEn": "" },
-                 "vk": { "on": true, "messageMy": "", "messageEn": "" },
                  "instagram": { "on": true, "messageMy": "", "messageEn": "" } }
 }

@@ -97,6 +97,8 @@ On `main`, not yet released (CHANGELOG, Unreleased).
   is deleted. Manual AI is unchanged (ARCHITECTURE.md › AI).
 - **Link import quality**: chips pick any offered height up to 1080p; the default stays selected, and an
   expired link never turns into another quality (specs/link-import.md, Flow).
+- **Link import from Instagram**: Link gate on Linux (data-centre address) Instagram 10/10; VK 8/10, then
+  7/10 after one fix round; Vimeo 0/10; X 0/10. Only Instagram has code (specs/link-import.md, Gate).
 
 ## Timing work
 

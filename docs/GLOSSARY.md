@@ -219,7 +219,7 @@ feature gets its name here first.
 | Update notice | Reads the Download Page's `latest.json` once a day and shows a newer version on Home | `UpdateCheck` |
 | One-tap update | Android downloads the new APK, checks its SHA-256 and signer and hands it to the system installer | `ApkUpdater` |
 | Download Page | The public page with the packages, checksums, install steps and `latest.json`, built by the `pages` job | `site/`, `tools/site-build.py` |
-| Link import | A pasted or shared link to a public YouTube, Facebook or TikTok video or a video file, downloaded into the project | `LinkImport`, `docs/specs/link-import.md` |
+| Link import | A pasted or shared link to a public YouTube, Facebook, TikTok or Instagram video or a video file, downloaded into the project | `LinkImport`, `docs/specs/link-import.md` |
 | Site status | `linkSites` in `config/models.json`: a remote stop with a message for a broken link site | `LinkSites` |
 | Link dialog | The dialog behind **Pick a video** and Android's shared links: paste a link, look it up, download, or pick a file | `LinkDialogHost`, `LinkPicker`, `LinkDialog` |
 | Site reader | Looks a link up through YFT's site extractors, signed out | `SiteLinkLookup`, `UrlExtractorHttp` |

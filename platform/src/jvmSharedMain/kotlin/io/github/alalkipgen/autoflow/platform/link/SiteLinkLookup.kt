@@ -17,7 +17,6 @@ import com.alal.yft.extractor.api.SiteExtractor
 import com.alal.yft.extractor.sites.facebook.FacebookExtractor
 import com.alal.yft.extractor.sites.instagram.InstagramExtractor
 import com.alal.yft.extractor.sites.tiktok.TikTokExtractor
-import com.alal.yft.extractor.sites.vk.VkExtractor
 import com.alal.yft.extractor.sites.youtube.YouTubeExtractor
 import io.github.alalkipgen.autoflow.core.link.LinkChoice
 import io.github.alalkipgen.autoflow.core.link.LinkFailure
@@ -52,7 +51,6 @@ class SiteLinkLookup(
     private val sites: Map<LinkSite, SiteExtractor> = mapOf(
         LinkSite.FACEBOOK to FacebookExtractor(http),
         LinkSite.TIKTOK to TikTokExtractor(http),
-        LinkSite.VK to VkExtractor(http),
         LinkSite.INSTAGRAM to InstagramExtractor(http),
     )
 
@@ -78,7 +76,7 @@ class SiteLinkLookup(
                 val c = offers.first { it.first === chosen.offer }.second
                 val sized = sized(chosen)
                 val choices = LinkFormats.choices(all, chosen).map { if (it == chosen) sized else it }
-                LinkLook.Found(LinkFound(target.site, title(c), statedDuration(target.site, c.durationMillis), sized, choices))
+                LinkLook.Found(LinkFound(target.site, title(c), c.durationMillis?.takeIf { it > 0 }, sized, choices))
             }
         }
     }
@@ -136,13 +134,6 @@ class SiteLinkLookup(
         }
 
         private fun shortSide(c: MediaCandidate): Int? = listOfNotNull(c.width, c.height).filter { it > 0 }.minOrNull()
-
-        /**
-         * The stated length for the merge check. VK states whole seconds, rounded down (a 35.0 s file says 34), so half
-         * a second is added to put the check's ±1 s around the real length.
-         */
-        internal fun statedDuration(site: LinkSite, millis: Long?): Long? =
-            millis?.takeIf { it > 0 }?.let { if (site == LinkSite.VK) it + 500 else it }
 
         /** The site's title without a quality label the adapter may add after ` · `. */
         private fun title(c: MediaCandidate): String? = c.title?.substringBefore(" · ")?.trim()?.take(200)

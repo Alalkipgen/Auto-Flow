@@ -24,12 +24,6 @@ class LinkUrlsTest {
         assertEquals(LinkSite.TIKTOK, site("https://vm.tiktok.com/ZMabc123/"))
         assertEquals(LinkSite.TIKTOK, site("https://vt.tiktok.com/ZSabc123/"))
         assertEquals(LinkSite.TIKTOK, site("https://www.tiktok.com/t/ZTabc123/"))
-        assertEquals(LinkSite.VK, site("https://vk.com/video-30315369_456242308"))
-        assertEquals(LinkSite.VK, site("https://vkvideo.ru/video-30315369_456242969"))
-        assertEquals(LinkSite.VK, site("https://vk.com/clip-30315369_456242308"))
-        assertEquals(LinkSite.VK, site("https://vk.com/roscosmos?z=video-30315369_456242308%2Fpl_-30315369_-2"))
-        assertEquals(LinkSite.VK, site("https://vk.com/video_ext.php?oid=-30315369&id=456242308"))
-        assertEquals(LinkSite.VK, site("https://m.vk.ru/video-30315369_456242308"))
         assertEquals(LinkSite.INSTAGRAM, site("https://www.instagram.com/p/DbYmqpplO_N/"))
         assertEquals(LinkSite.INSTAGRAM, site("https://www.instagram.com/reel/DeTUk4sDSp-/?igsh=abc"))
         assertEquals(LinkSite.INSTAGRAM, site("https://instagram.com/nasa/reel/DeTUk4sDSp-/"))
@@ -54,10 +48,8 @@ class LinkUrlsTest {
             "https://www.facebook.com/NASA",
             "https://www.tiktok.com/@nasa",
             "https://vimeo.com/123456",
+            "https://vk.com/video-30315369_456242308",
             "https://x.com/NASA/status/2137259591411085513",
-            "https://vk.com/roscosmos",
-            "https://vk.com/video-30315369",
-            "https://vk.com/video_ext.php?oid=-30315369",
             "https://www.instagram.com/nasa/",
             "https://www.instagram.com/stories/nasa/3310536259357233439/",
             "http://example.com/video.mp4",
