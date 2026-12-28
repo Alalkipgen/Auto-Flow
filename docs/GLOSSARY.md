@@ -100,6 +100,7 @@ feature gets its name here first.
 |---|---|---|
 | Subtitle document | The saved subtitles (`st`), one immutable version per change | `SubtitleDoc`, `SubtitleCue` |
 | SRT import | Imports an `.srt` file, names its encoding and warns about Zawgyi | `SrtImport` |
+| Convert to Unicode | The Zawgyi warning's one tap: every line converted into a new version; Unicode lines stay | `ZawgyiConvert` |
 | Whole-video transcription | Transcribes a whole video in chunks cut at pauses, with a confirm card, resume and retry | `MediaChunks`, `VideoTranscriber` |
 | Subtitle editor | One list of lines with timing, text, undo / redo and restore after a restart | `SubtitleEditor`, `SubtitleEditorModel` |
 | Subtitle translation | Translates lines in validated batches; edited lines are kept | `SubtitleTranslator` |

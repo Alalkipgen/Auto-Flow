@@ -13,6 +13,7 @@ import io.github.alalkipgen.autoflow.core.subtitles.SrtImport
 import io.github.alalkipgen.autoflow.core.subtitles.SrtImportResult
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleDoc
 import io.github.alalkipgen.autoflow.core.subtitles.SubtitleOps
+import io.github.alalkipgen.autoflow.core.subtitles.ZawgyiConvert
 import io.github.alalkipgen.autoflow.media.probe.MediaInfo
 import io.github.alalkipgen.autoflow.media.probe.MediaProbe
 import io.github.alalkipgen.autoflow.media.tool.ToolExec
@@ -287,6 +288,21 @@ class SubtitlesModel(
                 SrtImportResult.Empty -> say(open.dir, UiNotice(UiText.SUB_SRT_EMPTY))
                 is SrtImportResult.Broken -> say(open.dir, UiNotice(UiText.SUB_SRT_BROKEN, "n" to r.cueNumber))
             }
+        }.also { job = it }
+    }
+
+    /** The Zawgyi warning's one tap: every line of the current version converted to Unicode and saved as a new one. */
+    fun convertZawgyi(): Job? {
+        val open = session.open ?: return null
+        val current = open.project.subtitles?.current ?: return null
+        if (job?.isActive == true) return null
+        return scope.launch {
+            val doc = withContext(Dispatchers.Default) { versions.read(open.dir, current) }
+                ?: return@launch say(open.dir, UiNotice(UiText.SUB_DOC_UNREADABLE))
+            val (converted, n) = withContext(Dispatchers.Default) { ZawgyiConvert.convert(doc) }
+            val done = UiNotice(UiText.SUB_ZAWGYI_CONVERTED, "n" to n)
+            if (n == 0) _state.value = state(open.dir).copy(notice = done, ok = true, warning = null)
+            else save(open, converted, done, zawgyi = false)
         }.also { job = it }
     }
 

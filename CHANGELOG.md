@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Android storage**: fonts and model config files added in Settings are now copied into the app, and old file picker copies are deleted when the app starts, so the cache no longer grows without limit.
+- **Zawgyi subtitles**: when an imported `.srt` or subtitle track looks like Zawgyi, **Convert to Unicode** under the warning converts every line into a new version (English and Burmese); nothing is converted until you tap it.
 - **Paused jobs**: a paused AI job (for example a script that stopped at the free-tier limit) now has **Cancel** on its Jobs card, and long-press (or right-click) removes it from history; either way the Needs-you badge clears.
 - **Drag caption on preview**: the handle now shows on Recap **Style** (opening the paused frame if needed) and between captions; while it is on, the big Play, layer picking and Dubbing's hide boxes leave the picture to it, and leaving the switch turns it off.
 - **Gemini only**: the second paid AI service is removed. Script, Translate, Shorten and Transcribe use Gemini (or Manual AI for text); a saved choice moves to Gemini and the other service's saved key is deleted.

@@ -78,6 +78,12 @@ fun SubtitlesScreen(model: SubtitlesModel, session: ProjectSession, editor: Subt
         }
         state.warning?.let { GlassCallout(AfIcons.Fill.Warn, My.breakSyllables(it.text(LocalUiLanguage.current)), AutoFlowColors.Amber,
             textModifier = Modifier.testTag("subtitles-warning")) }
+        if (state.warning?.key == UiText.SUB_ZAWGYI) {
+            // Unsaved edits are saved first (a new version), so the conversion includes them and nothing is lost.
+            val translating = translate?.let { it.jobOf(open?.dir, it.jobs.collectAsState().value) } != null
+            GlassButton(tr(UiText.SUB_ZAWGYI_CONVERT), { if (draft?.dirty != true || editor.save()) model.convertZawgyi() },
+                Modifier.fillMaxWidth().testTag("subtitles-zawgyi-convert"), enabled = state.busy == null && ed.offer == null && !translating)
+        }
         // The Quick run's step, why it stopped (Continue) and, at its approval, Looks good — Export.
         if (quick != null && quickBanner) io.github.alalkipgen.autoflow.ui.quick.QuickRunBanner(quick, open, onExport = { exporting = true })
         if (transcribe != null && open != null) TranscribePanel(transcribe, open!!.dir)

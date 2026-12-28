@@ -44,8 +44,10 @@ an unknown mode is kept as it is and shows "Needs a newer app".
   are named and offer Transcribe. Default: a Burmese text track, else the first text track, else
   Import.
 - **Import `.srt`:** UTF-8 (± BOM), UTF-16 with BOM, else UTF-8 then Windows-1252, saying which was
-  used. A likely Zawgyi file is warned about, not converted. A broken file says which cue and saves
-  nothing.
+  used. A broken file says which cue and saves nothing.
+- **Zawgyi:** a likely Zawgyi file or track is warned about and never converted by itself. **Convert to
+  Unicode** under the warning saves unsaved edits, converts every line with the Rabbit `zg2uni` rules and
+  saves a new version; lines that only Unicode can spell are left as they are.
 - **Transcribe:** audio only, in parts of at most 10 minutes cut at silence (`silencedetect` near each
   10-minute mark within ±30 s, else a hard cut with 2 s overlap), as one resumable job. The confirm
   card shows the sound length, requests, "only the sound is sent", today's usage and the spoken
