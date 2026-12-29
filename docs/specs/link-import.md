@@ -68,7 +68,8 @@ refused. A public name that resolves to a private address is not looked up.
   applies everywhere).
 - A redirect to another site goes on without the file's cookie and sign-in.
 - An answer's `Content-Range` must start at the byte asked for. A host that ignores the range gets one
-  restart from zero, then the download fails; an empty file is never a finished one.
+  restart from zero, then the download fails; an empty file is never a finished one. A resume answered
+  416 is finished only when the size it states equals the saved bytes; else it restarts from zero.
 - A part resumes from its saved bytes; each request retries 3 times with backoff; an expired signed
   link gets one fresh lookup at the picked height; when the site no longer offers it, the download
   fails instead of taking another quality.
