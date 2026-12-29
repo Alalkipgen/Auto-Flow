@@ -141,7 +141,7 @@ class RangedDownloader(
                         // Past the end: complete only when bytes were saved and the host's size is what was saved.
                         if (from == 0L) return Range.Refused(code)
                         val size = UrlExtractorHttp.total(c.getHeaderField("Content-Range"))
-                        return if (size == null || size == from) Range.Wrote(from, 0) else Range.Restart
+                        return if (size == from) Range.Wrote(from, 0) else Range.Restart
                     }
                     else -> return Range.Refused(code)
                 }
