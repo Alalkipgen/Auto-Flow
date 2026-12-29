@@ -57,9 +57,10 @@ class LinkHttpTest {
             "authorization" to h.getFirst("Authorization"),
         )
         when (ex.requestURI.path) {
-            "/video.mp4" -> {
+            "/video.mp4", "/bare416-resume" -> {
                 val range = h.getFirst("Range")?.removePrefix("bytes=")?.split('-')
                 val from = range?.get(0)?.toInt() ?: 0
+                if (from == 1_000 && ex.requestURI.path == "/bare416-resume") { ex.sendResponseHeaders(416, -1); ex.close(); return }
                 val to = minOf(range?.get(1)?.toInt() ?: (body.size - 1), body.size - 1)
                 ex.responseHeaders.add("Content-Range", "bytes $from-$to/${body.size}")
                 ex.sendResponseHeaders(206, (to - from + 1).toLong())
@@ -87,6 +88,7 @@ class LinkHttpTest {
                 }
             }
             "/empty" -> { ex.sendResponseHeaders(200, -1); ex.close() }
+            "/bare416" -> { ex.sendResponseHeaders(416, -1); ex.close() } // no Content-Range
             "/past" -> {
                 ex.responseHeaders.add("Content-Range", "bytes */1000")
                 ex.sendResponseHeaders(416, -1)
@@ -230,6 +232,21 @@ class LinkHttpTest {
         File(short + RangedDownloader.PART).writeBytes(body.copyOf(500))
         assertIs<LinkFetch.Failed>(downloader().download(LinkFile("https://media.example.com/past"), short) {})
         assertFalse(File(short).exists())
+    }
+
+    @Test
+    fun aResumePastTheEndWithoutASizeStartsAgainFromZero() = runBlocking {
+        // No size on the 416 proves nothing about the part: it is not kept as the whole file.
+        val stuck = File(dir, "m.mp4").path
+        File(stuck + RangedDownloader.PART).writeBytes(body.copyOf(1_000))
+        assertIs<LinkFetch.Failed>(downloader().download(LinkFile("https://media.example.com/bare416"), stuck) {})
+        assertFalse(File(stuck).exists())
+        assertEquals(listOf("1000", "0"), seen.map { it["range"]!!.removePrefix("bytes=").substringBefore('-') })
+
+        val to = File(dir, "n.mp4").path
+        File(to + RangedDownloader.PART).writeBytes(body.copyOf(1_000))
+        assertIs<LinkFetch.Done>(downloader().download(LinkFile("https://media.example.com/bare416-resume"), to) {})
+        assertContentEquals(body, File(to).readBytes())
     }
 
     @Test
