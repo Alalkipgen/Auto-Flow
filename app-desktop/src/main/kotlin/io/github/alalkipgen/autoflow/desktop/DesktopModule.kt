@@ -32,8 +32,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.koin.dsl.module
 
-/** Desktop platform bindings that `uiModule` and `aiModule` need. [window] is the owner for file dialogs. */
-fun desktopModule(window: () -> Frame? = { null }) = module {
+/**
+ * Desktop platform bindings that `uiModule` and `aiModule` need. [window] is the owner for file dialogs.
+ * [startAiJobs] false (`--render`): there is no AI job runner, so no job a closed app left behind is resumed.
+ */
+fun desktopModule(startAiJobs: Boolean = true, window: () -> Frame? = { null }) = module {
     single { AppDirs.desktop() }
     single<FileSystem> { JvmFs() }
     single<io.github.alalkipgen.autoflow.core.ondevice.ModelFiles> { io.github.alalkipgen.autoflow.platform.JvmModelFiles() }
@@ -87,7 +90,7 @@ fun desktopModule(window: () -> Frame? = { null }) = module {
     // jobs a closed app left QUEUED / RUNNING resume. The processor finds the RecapModel when an item runs (the
     // model takes the runner for Speak All).
     single { AiJobStore(get(), get<AppDirs>().aiJobs) }
-    single<AiJobRunner>(createdAtStart = true) {
+    if (startAiJobs) single<AiJobRunner>(createdAtStart = true) {
         val koin = getKoin()
         DesktopAiJobRunner(get(), CoroutineScope(SupervisorJob() + Dispatchers.Default), RecapJobProcessor({ koin.getOrNull<RecapModel>() }, { koin.getOrNull<io.github.alalkipgen.autoflow.ui.subtitles.VideoTranscriber>() },
             { koin.getOrNull<io.github.alalkipgen.autoflow.ui.subtitles.SubtitleTranslateJob>() },

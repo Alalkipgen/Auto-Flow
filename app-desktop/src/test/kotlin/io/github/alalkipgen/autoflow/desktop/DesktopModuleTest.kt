@@ -33,6 +33,9 @@ import kotlinx.serialization.json.JsonObject
 import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
+import io.github.alalkipgen.autoflow.core.recap.AiJobRunner
+import io.github.alalkipgen.autoflow.ui.jobs.DesktopAiJobRunner
+import io.github.alalkipgen.autoflow.ui.projects.DashboardModel
 
 /** The real desktop graph (JvmFs, DPAPI or Unsupported, bundled models.json) in a temporary `autoflow.home`. */
 class DesktopModuleTest {
@@ -90,5 +93,15 @@ class DesktopModuleTest {
         val r = app.koin.get<RecapScriptGenerator>().write(brief) { _, _, parts -> totals += parts }
         assertEquals(6, assertIs<AiResult.Ok<List<String>>>(r).value.size)
         assertEquals(List(6) { 6 }, totals)
+    }
+
+    /** `--render`: no AI job runner is made, not even by the screens' models that would use one. */
+    @Test
+    fun theRenderGraphHasNoAiJobRunner() {
+        assertIs<DesktopAiJobRunner>(app.koin.getOrNull<AiJobRunner>(), "the window's app resumes jobs")
+        System.setProperty(AppDirs.HOME_OVERRIDE_PROPERTY, home.toString())
+        val render = koinApplication { modules(desktopModule(startAiJobs = false), uiModule, aiModule) }.also { graphs += it }.koin
+        render.get<DashboardModel>()
+        assertNull(render.getOrNull<AiJobRunner>())
     }
 }

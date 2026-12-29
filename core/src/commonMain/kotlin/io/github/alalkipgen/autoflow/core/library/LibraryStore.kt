@@ -31,6 +31,8 @@ class LibraryDamagedException(val path: String, val reason: String) :
  * A `library.json` that cannot be read is never replaced: [load] shows an empty Library and [health] says
  * Damaged, [save] refuses, and only the user's choice ([restoreBackup] or [startNew]) changes it, keeping the
  * damaged file as `library.json.damaged-<time>`. Each save keeps the readable file it replaces as `library.json.bak`.
+ *
+ * Every change runs under [FileSystem.withFolderLock] of [libraryRoot], so two saves never share a temp file.
  */
 class LibraryStore(
     private val fs: FileSystem,
@@ -72,43 +74,45 @@ class LibraryStore(
     /** @throws LibraryDamagedException when `library.json` cannot be read (it is left as it is). */
     fun save(lib: Library) {
         fs.createDirectories(libraryRoot)
-        val onDisk = readFile(jsonPath)
-        onDisk?.second?.let { problem ->
-            readLibrary()
-            throw LibraryDamagedException(jsonPath, problem)
+        fs.withFolderLock(libraryRoot) {
+            val onDisk = readFile(jsonPath)
+            onDisk?.second?.let { problem ->
+                readLibrary()
+                throw LibraryDamagedException(jsonPath, problem)
+            }
+            val tmp = "$jsonPath.tmp"
+            fs.writeDurably(tmp, CoreJson.encodeToString(Library.serializer(), lib).encodeToByteArray())
+            // Only a readable Library becomes the backup, so the last good copy is never replaced by a damaged one.
+            if (onDisk != null) {
+                val bakTmp = "$backupPath.tmp"
+                fs.copyDurably(jsonPath, bakTmp)
+                fs.atomicMove(bakTmp, backupPath)
+            }
+            fs.atomicMove(tmp, jsonPath)
+            _health.value = LibraryHealth.Ok
+            _lexicon.value = Lexicon(lib.lexicon.toList())
         }
-        val tmp = "$jsonPath.tmp"
-        fs.writeDurably(tmp, CoreJson.encodeToString(Library.serializer(), lib).encodeToByteArray())
-        // Only a readable Library becomes the backup, so the last good copy is never replaced by a damaged one.
-        if (onDisk != null) {
-            val bakTmp = "$backupPath.tmp"
-            fs.copyDurably(jsonPath, bakTmp)
-            fs.atomicMove(bakTmp, backupPath)
-        }
-        fs.atomicMove(tmp, jsonPath)
-        _health.value = LibraryHealth.Ok
-        _lexicon.value = Lexicon(lib.lexicon.toList())
     }
 
     /**
      * Puts the last good copy (`library.json.bak`) back, keeping the damaged file as `library.json.damaged-<time>`.
      * Answers that file's name; null when there is no readable backup (nothing is changed).
      */
-    fun restoreBackup(): String? {
-        if (!backupReadable()) return null
+    fun restoreBackup(): String? = fs.withFolderLock(libraryRoot) {
+        if (!backupReadable()) return@withFolderLock null
         val kept = keepDamaged()
         val tmp = "$jsonPath.tmp"
         fs.copyDurably(backupPath, tmp)
         fs.atomicMove(tmp, jsonPath)
         load()
-        return kept
+        kept
     }
 
     /** Starts an empty Library, keeping the damaged file as `library.json.damaged-<time>` (its name; null = none). */
-    fun startNew(): String? {
+    fun startNew(): String? = fs.withFolderLock(libraryRoot) {
         val kept = keepDamaged()
         load()
-        return kept
+        kept
     }
 
     /** Moves an unreadable `library.json` aside; a readable one is never moved. */

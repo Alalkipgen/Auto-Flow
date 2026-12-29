@@ -18,9 +18,10 @@ import java.security.MessageDigest
 /**
  * [ModelFiles] on java.net and java.nio, the same on Android, Windows and Linux: a plain GET (redirects
  * followed — GitHub release files live on a CDN), the bytes appended to `<file>.part` (a `Range` request goes on from a
- * part kept by an earlier try), the SHA-256 of the whole file checked, then an atomic rename. A wrong size or hash
- * deletes the part, and so does a server that refuses the `Range` (HTTP 416): the next try starts clean. Only https;
- * no key, no cookie, no header beyond a User-Agent.
+ * part kept by an earlier try), the SHA-256 of the whole file checked, then an atomic rename. A download that stops
+ * early keeps the part for the next try, and a resumed answer must start where the part ends (`Content-Range`). A file
+ * too big or with the wrong hash deletes the part, and so does a server that refuses the `Range` (HTTP 416): the next
+ * try starts clean. Only https; no key, no cookie, no header beyond a User-Agent.
  */
 class JvmModelFiles(private val connect: (String) -> HttpURLConnection = ::open) : ModelFiles {
     override suspend fun download(url: String, to: String, bytes: Long, sha256: String, progress: (Long) -> Unit): ModelFetch =
@@ -34,16 +35,28 @@ class JvmModelFiles(private val connect: (String) -> HttpURLConnection = ::open)
                 if (part.isFile) part.inputStream().use { input -> copy(input.buffered(), null, digest) { } }
                 var have = if (part.isFile) part.length() else 0L
                 if (have < bytes) {
-                    val c = connect(url)
+                    var c = connect(url)
                     try {
                         if (have > 0) c.setRequestProperty("Range", "bytes=$have-")
-                        val code = c.responseCode
-                        if (code == 200 && have > 0) { // the server ignored the range: start again
+                        var code = c.responseCode
+                        if (code == HTTP_PARTIAL && have > 0 && contentRange(c)?.first != have) {
+                            // These bytes would not follow the part's: ask for the whole file instead.
+                            c.disconnect()
                             part.delete(); digest.reset(); have = 0L
-                        } else if (code != 200 && code != 206) {
+                            c = connect(url)
+                            code = c.responseCode
+                            if (code == HTTP_PARTIAL) return@withContext ModelFetch.Failed("HTTP $code without a Range request")
+                        }
+                        if (code != 200 && code != HTTP_PARTIAL) {
                             // The server refuses to go on from the part (its file changed): the next try starts from zero.
                             if (code == HTTP_RANGE_NOT_SATISFIABLE) part.delete()
                             return@withContext ModelFetch.Failed("HTTP $code")
+                        }
+                        // A server that states a smaller size holds another file: leave the part for the mirror or a later try.
+                        val total = if (code == 200) c.contentLengthLong else contentRange(c)?.second ?: -1L
+                        if (total in 0 until bytes) return@withContext ModelFetch.Failed("the server's file is $total bytes, not $bytes")
+                        if (code == 200 && have > 0) { // the server ignored the range: start again
+                            part.delete(); digest.reset(); have = 0L
                         }
                         c.inputStream.use { input ->
                             FileOutputStream(part, have > 0).use { out ->
@@ -55,6 +68,8 @@ class JvmModelFiles(private val connect: (String) -> HttpURLConnection = ::open)
                         c.disconnect()
                     }
                 }
+                // Ended early: the part is kept, so the next try goes on from here instead of starting again.
+                if (part.length() < bytes) return@withContext ModelFetch.Failed("the download stopped early (${part.length()} of $bytes bytes)")
                 val got = digest.digest().joinToString("") { "%02x".format(it) }
                 if (part.length() != bytes || !got.equals(sha256, ignoreCase = true)) {
                     part.delete()
@@ -75,6 +90,13 @@ class JvmModelFiles(private val connect: (String) -> HttpURLConnection = ::open)
             }
         }
 
+    /** A `Content-Range: bytes <start>-<end>/<size>` answer as start and size (-1 for `*`), or null without one. */
+    private fun contentRange(c: HttpURLConnection): Pair<Long, Long>? {
+        val m = CONTENT_RANGE.matchEntire(c.getHeaderField("Content-Range")?.trim().orEmpty()) ?: return null
+        val start = m.groupValues[1].toLongOrNull() ?: return null
+        return start to (m.groupValues[2].toLongOrNull() ?: -1L)
+    }
+
     override fun deleteDir(dir: String): Boolean {
         val f = File(dir)
         return !f.exists() || f.deleteRecursively()
@@ -93,7 +115,9 @@ class JvmModelFiles(private val connect: (String) -> HttpURLConnection = ::open)
 
     companion object {
         private const val BUFFER = 256 * 1024
+        private const val HTTP_PARTIAL = 206
         private const val HTTP_RANGE_NOT_SATISFIABLE = 416
+        private val CONTENT_RANGE = Regex("bytes\\s+(\\d+)-\\d+/(\\d+|\\*)", RegexOption.IGNORE_CASE)
 
         private fun open(url: String): HttpURLConnection {
             require(url.startsWith("https://")) { "Only https model links" }

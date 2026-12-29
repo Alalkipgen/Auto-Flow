@@ -58,12 +58,17 @@ class SubtitleEditorModel(
     private val _state = MutableStateFlow(SubtitleEditorUi())
     val state: StateFlow<SubtitleEditorUi> = _state.asStateFlow()
     private var persist: Job? = null
+    /** The edited state [persist] has yet to write, as it was when it was edited: another project may be open by then. */
+    private var unwritten: SubtitleEditorUi? = null
 
     /** Loads the current version of the open project (again after a source change); a matching draft is offered. */
     fun open() {
         val open = session.open ?: return
-        val current = open.project.subtitles?.current ?: return run { _state.value = SubtitleEditorUi(open.dir) }
+        val current = open.project.subtitles?.current
         val known = _state.value
+        // Another project or version: its unwritten edits go to their own draft before they leave the screen.
+        if (known.dir != open.dir || known.draft?.base != current) flushDraft()
+        if (current == null) return run { _state.value = SubtitleEditorUi(open.dir) }
         if (known.dir == open.dir && known.draft?.base == current) return
         val doc = versions.read(open.dir, current) ?: return run { _state.value = SubtitleEditorUi(open.dir) }
         val file = readDraft(open.dir)?.takeIf { it.base == current && it.doc != doc }
@@ -132,6 +137,7 @@ class SubtitleEditorModel(
     /** Back to the saved version (Discard). */
     fun discard() {
         persist?.cancel()
+        unwritten = null
         update { s -> s.draft?.let { d -> s.copy(draft = d.revert(), notice = null, ok = false).withIssues().also(::writeDraft) } ?: s }
     }
 
@@ -143,6 +149,7 @@ class SubtitleEditorModel(
         persist?.cancel()
         return when (val r = versions.save(dir, draft.toSave())) {
             is CoreResult.Ok -> {
+                unwritten = null
                 _state.value = s.copy(draft = SubtitleDraft.of(r.value.first, r.value.second), ok = true,
                     notice = UiNotice(UiText.SUB_SAVED_EDIT, "n" to r.value.second.cues.size)).withIssues().also(::writeDraft)
                 true
@@ -167,7 +174,14 @@ class SubtitleEditorModel(
 
     private fun schedulePersist() {
         persist?.cancel()
-        persist = scope.launch { delay(persistDelayMs); writeDraft(_state.value) }
+        unwritten = _state.value
+        persist = scope.launch { delay(persistDelayMs); flushDraft() }
+    }
+
+    private fun flushDraft() {
+        persist?.cancel()
+        unwritten?.let(::writeDraft)
+        unwritten = null
     }
 
     private fun draftPath(dir: String) = joinPath(joinPath(dir, ".cache"), DRAFT_FILE)

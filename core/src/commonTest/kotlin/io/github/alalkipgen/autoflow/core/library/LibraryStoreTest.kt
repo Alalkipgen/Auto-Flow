@@ -11,6 +11,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.github.alalkipgen.autoflow.core.io.FileSystem
 
 class LibraryStoreTest {
 
@@ -158,5 +159,37 @@ class LibraryStoreDamagedTest {
 
     private object CoreJsonLibrary {
         fun decode(bytes: ByteArray) = io.github.alalkipgen.autoflow.core.model.CoreJson.decodeFromString(Library.serializer(), bytes.decodeToString())
+    }
+
+    /** Fails any write, copy or move made without the Library folder's lock. */
+    private class LockCheckedFs(private val disk: InMemoryFileSystem = InMemoryFileSystem()) : FileSystem by disk {
+        var held = 0
+        var changes = 0
+
+        override fun <T> withFolderLock(dir: String, block: () -> T): T {
+            assertEquals("/library", dir)
+            held++
+            try { return block() } finally { held-- }
+        }
+
+        private fun checked(path: String) { assertTrue(held > 0, "$path changed without the folder lock"); changes++ }
+        override fun writeDurably(path: String, bytes: ByteArray) { checked(path); disk.writeDurably(path, bytes) }
+        override fun copyDurably(from: String, to: String) { checked(to); disk.copyDurably(from, to) }
+        override fun atomicMove(from: String, to: String) { checked(to); disk.atomicMove(from, to) }
+        fun damage() = disk.writeDurably("/library/library.json", "{ not json".encodeToByteArray())
+    }
+
+    @Test
+    fun everyChangeRunsUnderTheFolderLock() {
+        val fs = LockCheckedFs()
+        val store = LibraryStore(fs, "/library")
+        store.save(Library())
+        store.save(Library())
+        fs.damage()
+        assertTrue(store.restoreBackup() != null)
+        fs.damage()
+        assertTrue(store.startNew() != null)
+        assertTrue(fs.changes >= 8, "save, restore and start new all wrote: ${fs.changes}")
+        assertEquals(0, fs.held)
     }
 }

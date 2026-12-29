@@ -24,14 +24,22 @@ class JvmModelFilesTest {
     private var honourRange = true
     /** The server's file changed: it refuses every `Range` with 416, as a CDN does. */
     private var refuseRange = false
+    /** The `Content-Range` sent with a 206; null sends none. */
+    private var contentRange: (Int) -> String? = { from -> "bytes $from-${body.size - 1}/${body.size}" }
+    /** When set, the answer is sent without a length and ends cleanly after this many bytes of the file. */
+    private var stopAfter: Int? = null
+    /** The size of the file the server holds. */
+    private var served = body.size
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/m") { ex ->
             val range = ex.requestHeaders.getFirst("Range")
             synchronized(ranges) { ranges += range }
             if (range != null && refuseRange) { ex.sendResponseHeaders(416, -1); ex.close(); return@createContext }
             val from = range?.takeIf { honourRange }?.removePrefix("bytes=")?.removeSuffix("-")?.toInt() ?: 0
-            ex.sendResponseHeaders(if (from > 0) 206 else 200, (body.size - from).toLong())
-            ex.responseBody.use { it.write(body, from, body.size - from) }
+            if (from > 0) contentRange(from)?.let { ex.responseHeaders.add("Content-Range", it) }
+            val length = (stopAfter ?: served) - from
+            ex.sendResponseHeaders(if (from > 0) 206 else 200, if (stopAfter != null) 0L else length.toLong())
+            ex.responseBody.use { it.write(body, from, length) }
         }
         createContext("/gone") { ex -> ex.sendResponseHeaders(404, -1); ex.close() }
         start()
@@ -104,5 +112,48 @@ class JvmModelFilesTest {
     fun theRealConnectionIsHttpsOnly() {
         val r = runBlocking { JvmModelFiles().download("http://example.com/m", File(dir, "x").path, 1, sha) { } }
         assertEquals(ModelFetch.Failed("Only https model links"), r)
+    }
+
+    @Test
+    fun aDownloadThatStopsEarlyKeepsThePartAndGoesOnFromIt() {
+        stopAfter = 120_000
+        val to = File(dir, "model.onnx")
+        val part = File(to.path + ".part")
+        assertEquals(ModelFetch.Failed("the download stopped early (120000 of 300000 bytes)"), fetch("/m", to))
+        assertEquals(120_000L, part.length())
+        assertFalse(to.exists())
+
+        stopAfter = null
+        assertEquals(ModelFetch.Done, fetch("/m", to))
+        assertEquals(listOf<String?>(null, "bytes=120000-"), ranges)
+        assertTrue(body.contentEquals(to.readBytes()))
+    }
+
+    @Test
+    fun aResumedAnswerThatStartsElsewhereAsksForTheWholeFile() {
+        for (header in listOf<String?>(null, "bytes 0-299999/300000", "bytes 90000-299999/300000", "nonsense")) {
+            ranges.clear()
+            contentRange = { header }
+            val to = File(dir, "model.onnx").apply { delete() }
+            File(to.path + ".part").writeBytes(body.copyOf(100_000))
+            assertEquals(ModelFetch.Done, fetch("/m", to), "Content-Range: $header")
+            assertEquals(listOf<String?>("bytes=100000-", null), ranges, "Content-Range: $header")
+            assertTrue(body.contentEquals(to.readBytes()))
+        }
+    }
+
+    /** A shorter file elsewhere must not be mixed into the part: the mirror goes on from it. */
+    @Test
+    fun aServerHoldingASmallerFileLeavesThePartAlone() {
+        val to = File(dir, "model.onnx")
+        val part = File(to.path + ".part")
+        part.writeBytes(body.copyOf(100_000))
+        served = 200_000
+        contentRange = { from -> "bytes $from-199999/200000" }
+        assertEquals(ModelFetch.Failed("the server's file is 200000 bytes, not 300000"), fetch("/m", to))
+        honourRange = false
+        assertEquals(ModelFetch.Failed("the server's file is 200000 bytes, not 300000"), fetch("/m", to))
+        assertTrue(body.copyOf(100_000).contentEquals(part.readBytes()))
+        assertFalse(to.exists())
     }
 }

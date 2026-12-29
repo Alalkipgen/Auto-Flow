@@ -31,24 +31,24 @@ class SherpaSeparation private constructor(private val api: NativeLibrary, priva
         require(left.size == right.size && left.isNotEmpty()) { "both channels, the same length" }
         val ss = engine ?: error("separation closed")
         val n = left.size
-        val l = Memory(n * 4L).apply { write(0, left, 0, n) }
-        val r = Memory(n * 4L).apply { write(0, right, 0, n) }
-        val channels = Memory(2L * P).apply { setPointer(0, l); setPointer(P, r) }
-        val out = api.getFunction("SherpaOnnxOfflineSourceSeparationProcess")
-            .invokePointer(arrayOf<Any?>(ss, channels, 2, n, OnDeviceSeparation.SAMPLE_RATE))
-        check(l.size() + r.size() > 0) // keeps the input reachable until the call is back
-        if (out == null) error("separation gave nothing")
-        try {
-            check(out.getInt(P) == 2) { "two stems expected, got ${out.getInt(P)}" }
-            // SherpaOnnxSourceSeparationStem { float **samples; int32 num_channels; int32 n } × 2: the voice, the rest.
-            fun channel(stem: Int, c: Int): FloatArray {
-                val s = out.getPointer(0).share(stem * (P + 8L))
-                val got = s.getInt(P + 4L)
-                return FloatArray(n).also { s.getPointer(0).getPointer(c * P).read(0, it, 0, minOf(got, n)) }
+        return NativeBuffers().use { buffers ->
+            val l = buffers.of(n * 4L).apply { write(0, left, 0, n) }
+            val r = buffers.of(n * 4L).apply { write(0, right, 0, n) }
+            val channels = buffers.of(2L * P).apply { setPointer(0, l); setPointer(P, r) }
+            val out = api.getFunction("SherpaOnnxOfflineSourceSeparationProcess")
+                .invokePointer(arrayOf<Any?>(ss, channels, 2, n, OnDeviceSeparation.SAMPLE_RATE)) ?: error("separation gave nothing")
+            try {
+                check(out.getInt(P) == 2) { "two stems expected, got ${out.getInt(P)}" }
+                // SherpaOnnxSourceSeparationStem { float **samples; int32 num_channels; int32 n } × 2: the voice, the rest.
+                fun channel(stem: Int, c: Int): FloatArray {
+                    val s = out.getPointer(0).share(stem * (P + 8L))
+                    val got = s.getInt(P + 4L)
+                    return FloatArray(n).also { s.getPointer(0).getPointer(c * P).read(0, it, 0, minOf(got, n)) }
+                }
+                Stems(channel(0, 0), channel(0, 1), channel(1, 0), channel(1, 1))
+            } finally {
+                api.getFunction("SherpaOnnxDestroySourceSeparationOutput").invokeVoid(arrayOf<Any?>(out))
             }
-            return Stems(channel(0, 0), channel(0, 1), channel(1, 0), channel(1, 1))
-        } finally {
-            api.getFunction("SherpaOnnxDestroySourceSeparationOutput").invokeVoid(arrayOf<Any?>(out))
         }
     }
 
@@ -76,17 +76,19 @@ class SherpaSeparation private constructor(private val api: NativeLibrary, priva
 
         private fun create(threads: Int, vocals: File?, accompaniment: File?, uvr: File?): SherpaSeparation {
             val api = capi()
-            fun utf8(s: String) = s.toByteArray().let { b -> Memory(b.size + 1L).apply { write(0, b, 0, b.size); setByte(b.size.toLong(), 0) } }
-            val strings = listOfNotNull(vocals, accompaniment, uvr).associateWith { utf8(it.absolutePath) }
-            val cpu = utf8("cpu")
-            // SherpaOnnxOfflineSourceSeparationConfig { spleeter { vocals; accompaniment }; uvr { model }; num_threads; debug; provider }
-            val config = Memory(4 * P + 8).apply {
-                clear()
-                vocals?.let { setPointer(0, strings[it]) }; accompaniment?.let { setPointer(P, strings[it]) }; uvr?.let { setPointer(2 * P, strings[it]) }
-                setInt(3 * P, threads); setInt(3 * P + 4, 0); setPointer(3 * P + 8, cpu)
+            // The engine copies the config and its strings, so they are freed as soon as it is made.
+            val engine: Pointer? = NativeBuffers().use { buffers ->
+                fun utf8(s: String) = s.toByteArray().let { b -> buffers.of(b.size + 1L).apply { write(0, b, 0, b.size); setByte(b.size.toLong(), 0) } }
+                val strings = listOfNotNull(vocals, accompaniment, uvr).associateWith { utf8(it.absolutePath) }
+                val cpu = utf8("cpu")
+                // SherpaOnnxOfflineSourceSeparationConfig { spleeter { vocals; accompaniment }; uvr { model }; num_threads; debug; provider }
+                val config = buffers.of(4 * P + 8).apply {
+                    clear()
+                    vocals?.let { setPointer(0, strings[it]) }; accompaniment?.let { setPointer(P, strings[it]) }; uvr?.let { setPointer(2 * P, strings[it]) }
+                    setInt(3 * P, threads); setInt(3 * P + 4, 0); setPointer(3 * P + 8, cpu)
+                }
+                api.getFunction("SherpaOnnxCreateOfflineSourceSeparation").invokePointer(arrayOf<Any?>(config))
             }
-            val engine: Pointer? = api.getFunction("SherpaOnnxCreateOfflineSourceSeparation").invokePointer(arrayOf<Any?>(config))
-            check(strings.values.sumOf { it.size() } + cpu.size() > 0) // keeps the strings reachable until the call is back
             return SherpaSeparation(api, engine ?: error("sherpa-onnx could not load the separation models"))
         }
 
@@ -135,5 +137,17 @@ class SherpaSeparation private constructor(private val api: NativeLibrary, priva
             }
             return file.absolutePath
         }
+    }
+}
+
+/** The JNA buffers of one native call: [close] frees every one, also when the call or reading its result throws. */
+internal class NativeBuffers : AutoCloseable {
+    private val all = mutableListOf<Memory>()
+
+    fun of(size: Long): Memory = Memory(size).also { all += it }
+
+    override fun close() {
+        all.forEach { it.close() }
+        all.clear()
     }
 }

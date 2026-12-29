@@ -6,6 +6,14 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.github.alalkipgen.autoflow.core.io.InMemoryFileSystem
+import io.github.alalkipgen.autoflow.media.tool.ToolExec
+import io.github.alalkipgen.autoflow.media.tool.ToolRunner
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlinx.coroutines.test.runTest
 
 /** AudioCheck's ffmpeg commands (the same on Android, Windows and Linux) and how their output becomes metrics. */
 class AudioMeasureTest {
@@ -47,5 +55,58 @@ class AudioMeasureTest {
         assertEquals(2.0, silent.durationSec, "no samples: the container's length")
         assertEquals(2.0, silent.leadSec); assertEquals(2.0, silent.tailSec)
         assertNull(silent.lufs)
+    }
+
+    /** Stands in for ffmpeg: the measuring pass logs [duration]; each window writes 1 ms of samples, then [decoded]. */
+    private class WindowTools(private val fs: InMemoryFileSystem, private val duration: String?, private val decoded: (Int) -> ToolExec = { done(0) }) : ToolRunner {
+        val windows = mutableListOf<List<String>>()
+
+        override suspend fun run(command: List<String>, workDir: String, timeoutMs: Long, keepOutput: Boolean, onLine: (String) -> Unit): ToolExec {
+            if (command.any { it.startsWith("silencedetect") }) {
+                duration?.let { onLine("  Duration: $it, start: 0.000000, bitrate: 768 kb/s") }
+                return done(0)
+            }
+            windows += command
+            fs.writeDurably(command.last(), ByteArray(96) { 0x40 })
+            return decoded(windows.lastIndex)
+        }
+
+        companion object {
+            fun done(exit: Int) = ToolExec.Done(exit, "", listOf("broken"), 1, false)
+        }
+    }
+
+    private fun scratch(fs: InMemoryFileSystem) = fs.read("/w/${AudioMeasure.SCRATCH}")
+
+    @Test fun theScratchSamplesAreEmptiedAfterAFailureOrACancel() = runTest {
+        val fs = InMemoryFileSystem().apply { createDirectories("/w") }
+        val failed = AudioMeasure(WindowTools(fs, "00:02:30.00") { if (it == 1) WindowTools.done(1) else WindowTools.done(0) }, "ffmpeg", fs)
+            .measure("a.wav", "/w", 1_000)
+        assertIs<AudioMeasure.Result.Failed>(failed)
+        assertEquals(0, scratch(fs).size)
+
+        val cancelled = AudioMeasure(WindowTools(fs, "00:02:30.00") { throw CancellationException("stopped") }, "ffmpeg", fs)
+        assertFailsWith<CancellationException> { cancelled.measure("a.wav", "/w", 1_000) }
+        assertEquals(0, scratch(fs).size)
+    }
+
+    @Test fun onlyAnInputLongerThanTheWindowsStopsAtTheCap() = runTest {
+        val fs = InMemoryFileSystem().apply { createDirectories("/w") }
+        val long = WindowTools(fs, "03:30:00.00")
+        val m = assertIs<AudioMeasure.Result.Measured>(AudioMeasure(long, "ffmpeg", fs).measure("a.wav", "/w", 1_000)).metrics
+        assertEquals(AudioMeasure.MAX_WINDOWS, long.windows.size)
+        assertTrue(long.windows.all { "-t" in it }, "the last window stops too")
+        assertEquals(12_600.0, m.durationSec, 1e-9, "the length is the whole file's")
+        assertFalse(m.endsInSignal, "the end was not scanned")
+        assertEquals(0, scratch(fs).size)
+
+        val short = WindowTools(fs, "00:02:30.00")
+        AudioMeasure(short, "ffmpeg", fs).measure("a.wav", "/w", 1_000)
+        assertEquals(listOf(true, true, false), short.windows.map { "-t" in it })
+
+        val unknown = WindowTools(fs, null)
+        AudioMeasure(unknown, "ffmpeg", fs).measure("a.wav", "/w", 1_000)
+        assertEquals(1, unknown.windows.size)
+        assertFalse("-t" in unknown.windows.single(), "an unknown length is read to the end, not cut at one window")
     }
 }

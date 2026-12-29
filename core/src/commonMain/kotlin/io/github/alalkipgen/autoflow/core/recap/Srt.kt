@@ -29,8 +29,10 @@ object Srt {
         return out.sortedBy { it.startMs }
     }
 
+    /** A blank line ends a cue, so blank lines inside a cue's text are left out: the lines after them stay with the cue. */
     fun write(cues: List<SrtCue>): String = cues.withIndex().joinToString("") { (k, c) ->
-        "${k + 1}\n${stamp(c.startMs)} --> ${stamp(c.endMs)}\n${c.text}\n\n"
+        val text = c.text.lines().filter { it.isNotBlank() }.joinToString("\n")
+        "${k + 1}\n${stamp(c.startMs)} --> ${stamp(c.endMs)}\n$text\n\n"
     }
 
     /** Cue texts that overlap `[startMs, endMs)`, joined with spaces and cut to [maxChars] (below 0 counts as 0). */

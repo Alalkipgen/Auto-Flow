@@ -109,6 +109,10 @@ On `main`, not yet released (CHANGELOG, Unreleased).
 - **Close, picture and AI job polish:** the computer app asks before closing during a render, the first
   tap on a background Image opens the picker, and Android AI jobs are expedited (ARCHITECTURE.md › Jobs;
   specs/movie-recap.md, Style).
+- **Stability fixes:** short or misaligned model downloads keep a good part (ARCHITECTURE.md › On-device
+  engines); blank lines and project switches no longer lose subtitle text (specs/subtitles.md, Editor and
+  Export); Library writes hold the folder lock, and Manual AI, recovery, Voice removal, AudioCheck, Self-test,
+  sharing, One-tap update and `--render` edge cases are fixed.
 
 ## Timing work
 

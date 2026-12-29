@@ -284,9 +284,11 @@ data class RenderGraph(val clips: List<Clip>, val audio: AudioTrack?, val overla
 - **Voice removal:** two separation models, the quieter music per frequency bin, 3 dB lower music
   under speech.
 - **Models** are pinned in `config/models.json` with size and SHA-256, mirrored on the `models-1`
-  prerelease and downloaded on first use after a card with size and licences. A stopped download
-  goes on from its part file; a part the server will not resume (HTTP 416) is dropped, so the next
-  try starts again.
+  prerelease and downloaded on first use after a card with size and licences. A stopped or short
+  download goes on from its part file. A resumed answer must start where the part ends
+  (`Content-Range`), else the file starts again; a server that states a smaller size is refused and
+  the part kept. A part that is too big, has the wrong hash or that the server will not resume
+  (HTTP 416) is dropped, so the next try starts again.
 - `OnDeviceOffer` reads each model's `gate` (language → `default`, `pass` or `below`) from
   `config/models.json`; no verdict, not offered. The list is split once when the config loads: Android drops models
   over 3 GB peak memory, and a program is kept only for its own system (`OnDeviceOs`). `DeviceFit` checks memory,
