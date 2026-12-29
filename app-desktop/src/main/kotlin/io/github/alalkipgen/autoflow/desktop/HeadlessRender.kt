@@ -114,7 +114,7 @@ object HeadlessRender {
         // The home override and Koin are undone in `finally`, also when Koin cannot start.
         try {
             System.setProperty(AppDirs.HOME_OVERRIDE_PROPERTY, home.path)
-            val koin = koinApplication { modules(desktopModule(), uiModule, aiModule) }.also { app = it }.koin
+            val koin = koinApplication { modules(desktopModule(startAiJobs = false), uiModule, aiModule) }.also { app = it }.koin
             val dir = if (!zip) a.input else {
                 log.line("UNPACK ${a.input.path} -> ${outDir.path}")
                 when (val r = runBlocking { JvmRenderPackages().unpack(a.input.path, outDir.path) }) {

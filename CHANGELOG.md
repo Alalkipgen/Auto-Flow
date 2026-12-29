@@ -13,6 +13,21 @@
 - **Gemini only**: the second paid AI service is removed. Script, Translate, Shorten and Transcribe use Gemini (or Manual AI for text); a saved choice moves to Gemini and the other service's saved key is deleted.
 - **Link import quality**: when a link offers more than one height, chips in the link dialog pick the quality (up to 1080p) before the download; the best one stays the default.
 - **Link import from Instagram**: a public Instagram post or reel can be imported like the other sites, signed out.
+- **Library**: two saves at once, also from two open apps, can no longer trip over each other's temporary files.
+- **Manual AI**: a pasted answer whose first code block is not the answer is now read from a later one.
+- **Project recovery**: a backup from a newer Auto Flow that cannot be read now says it is newer, not broken.
+- **Subtitle export**: a blank line typed inside a line no longer drops its second language when the `.srt` is read back.
+- **Subtitle editor**: an edit made just before opening another project is kept.
+- **On-device models**: a download that stops early keeps what it has and goes on next time; a server that resumes
+  from the wrong place makes the file start again.
+- **Voice removal**: the memory each part needs is freed at once, also when separation fails.
+- **AudioCheck**: temporary sound is emptied when a check fails or is cancelled, and for a file over 3 hours only the
+  first 3 hours of samples are read.
+- **Self-test** (Android): a run stopped with its service is no longer reported as a crash.
+- **Sharing into Auto Flow** (Android): a copy that fails leaves no half-written file behind.
+- **One-tap update** (Android): an install that cannot show Android's confirm screen says it failed, and a failed
+  install no longer leaves its copy of the app on the phone.
+- **Rendering from the command line**: `--render` no longer resumes AI jobs that a closed app left behind.
 
 ## v1.2.0
 

@@ -83,11 +83,12 @@ class ManualDesk {
 
         private const val SCHEMA_NOTE = "\n\nAnswer with only one JSON value (no markdown, no other text) that matches this JSON Schema:\n"
 
-        /** The JSON in a pasted answer: as is, inside a ```json fence, or from the first `{`/`[` to the last `}`/`]`. */
+        /** The JSON in a pasted answer: as is, inside the first fence that holds JSON, or from the first `{`/`[` to the last `}`/`]`. */
         private fun jsonIn(text: String): JsonElement? {
             val t = text.trim()
             parse(t)?.let { return it }
-            FENCE.find(t)?.groupValues?.get(1)?.let { inner -> parse(inner.trim())?.let { return it } }
+            // A chatbot may show an example or a command in an earlier fence; the answer is the first fence that parses.
+            FENCE.findAll(t).firstNotNullOfOrNull { parse(it.groupValues[1].trim()) }?.let { return it }
             val open = t.indexOfFirst { it == '{' || it == '[' }
             val close = t.indexOfLast { it == '}' || it == ']' }
             return if (open in 0 until close) parse(t.substring(open, close + 1)) else null

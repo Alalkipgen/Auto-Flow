@@ -97,4 +97,11 @@ class ManualTextProviderTest {
         desk.paste("""{"segments":[{"scene":2,"textMy":"ခ"},{"scene":1,"textMy":"က"}]}""")
         assertEquals(listOf("က", "ခ"), assertIs<AiResult.Ok<List<String>>>(writer.write(brief)).value)
     }
+
+    @Test fun anEarlierFenceThatIsNotJsonDoesNotHideTheAnswer() = runTest {
+        val desk = ManualDesk()
+        ManualTextProvider(desk).json("Say hi.", schema, null)
+        val pasted = "Run this first:\n```bash\necho {hi}\n```\nThen the answer:\n```json\n{\"hi\":1}\n```\n```json\n{\"hi\":2}\n```"
+        assertEquals(Json.parseToJsonElement("{\"hi\":1}"), assertIs<ManualDesk.Paste.Saved>(desk.paste(pasted)).value)
+    }
 }

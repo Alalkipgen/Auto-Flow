@@ -273,12 +273,13 @@ object RecapMigration {
                 return Recovery.Failed("The backup $BACKUP_FILE cannot be used: ${e.message}")
             }
         } else {
+            // Checked before decoding: a newer version's backup may not decode at all, and the reason is its version.
+            if (schemaVersion(raw) > Project.SCHEMA_VERSION) return Recovery.Failed("The backup $BACKUP_FILE is from a newer Auto Flow")
             val p = try {
                 CoreJson.decodeFromJsonElement(Project.serializer(), raw)
             } catch (e: IllegalArgumentException) {
                 return Recovery.Failed("The backup $BACKUP_FILE is not a valid project either")
             }
-            if (schemaVersion(raw) > Project.SCHEMA_VERSION) return Recovery.Failed("The backup $BACKUP_FILE is from a newer Auto Flow")
             backupBytes to p
         }
         val kept = if (fs.exists(main)) {

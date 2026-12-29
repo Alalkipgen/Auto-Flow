@@ -31,15 +31,20 @@ class AudioMeasure(private val tools: ToolRunner, private val ffmpeg: String, pr
         val scanner = PcmScanner(RATE)
         val total = AudioFilters.parseInputDuration(text)
         val windows = ceil((total ?: WINDOW_SEC.toDouble()) / WINDOW_SEC).toInt().coerceIn(1, MAX_WINDOWS)
+        // Longer than the windows reach: the last one stops too. An unknown length (one window) is read to the end.
+        val capped = total != null && total > MAX_WINDOWS * WINDOW_SEC
         val scratch = joinPath(workDir, SCRATCH)
-        for (w in 0 until windows) {
-            val decode = tools.run(listOf(ffmpeg) + pcmArgs(input, scratch, w * WINDOW_SEC, if (w == windows - 1) null else WINDOW_SEC),
-                workDir, timeoutMs, keepOutput = false) {}
-            failure(decode, "reading the samples")?.let { return it }
-            scanner.feed(fs.read(scratch))
+        try {
+            for (w in 0 until windows) {
+                val length = if (w == windows - 1 && !capped) null else WINDOW_SEC
+                val decode = tools.run(listOf(ffmpeg) + pcmArgs(input, scratch, w * WINDOW_SEC, length), workDir, timeoutMs, keepOutput = false) {}
+                failure(decode, "reading the samples")?.let { return it }
+                scanner.feed(fs.read(scratch))
+            }
+        } finally {
+            runCatching { fs.writeDurably(scratch, ByteArray(0)) } // the scratch stays, empty: FileSystem has no delete
         }
-        fs.writeDurably(scratch, ByteArray(0)) // the scratch stays, empty: FileSystem has no delete
-        return Result.Measured(metrics(text, scanner, config, syllables, slotSec))
+        return Result.Measured(metrics(text, scanner, config, syllables, slotSec, capped))
     }
 
     private fun failure(r: ToolExec, step: String): Result.Failed? = when (r) {
@@ -72,9 +77,13 @@ class AudioMeasure(private val tools: ToolRunner, private val ffmpeg: String, pr
                 listOf("-i", input) + (lengthSec?.let { listOf("-t", it.toString()) } ?: emptyList()) +
                 listOf("-vn", "-ac", "1", "-ar", rate.toString()) + SourceSound.align(leadMs) + listOf("-c:a", "pcm_s16le", "-f", "s16le", output)
 
-        /** The measuring pass's log + the scanned samples → metrics (the scan's length is the exact duration). */
-        fun metrics(log: String, scan: PcmScanner, c: AudioCheckConfig = AudioCheckConfig(), syllables: Int? = null, slotSec: Double? = null): AudioMetrics {
-            val duration = scan.durationSec.takeIf { it > 0 } ?: AudioFilters.parseInputDuration(log) ?: 0.0
+        /**
+         * The measuring pass's log + the scanned samples → metrics (the scan's length is the exact duration). A [capped]
+         * scan stopped before the end: the length is the container's, and nothing is known about the last samples.
+         */
+        fun metrics(log: String, scan: PcmScanner, c: AudioCheckConfig = AudioCheckConfig(), syllables: Int? = null, slotSec: Double? = null,
+            capped: Boolean = false): AudioMetrics {
+            val duration = scan.durationSec.takeIf { it > 0 && !capped } ?: AudioFilters.parseInputDuration(log) ?: 0.0
             val edge = 0.001
             var lead = 0.0; var tail = 0.0; var inner = 0.0; var all = 0.0
             for (s in AudioFilters.parseSilences(log)) {
@@ -90,7 +99,7 @@ class AudioMeasure(private val tools: ToolRunner, private val ffmpeg: String, pr
             }
             val loud = AudioFilters.parseMeasurement(log)
             return AudioMetrics(duration, lead, tail, inner, all.coerceAtMost(duration), loud?.inputI, loud?.inputTp, loud?.inputLra,
-                scan.clippedRuns, scan.endsInSignal(c.silenceDb.toDouble()), syllables, slotSec)
+                scan.clippedRuns, !capped && scan.endsInSignal(c.silenceDb.toDouble()), syllables, slotSec)
         }
 
         private fun secs(v: Double): String {

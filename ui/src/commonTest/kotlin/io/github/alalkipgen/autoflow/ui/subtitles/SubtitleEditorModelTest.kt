@@ -156,4 +156,34 @@ class SubtitleEditorModelTest {
         m.undo(); m.undo()
         assertFalse(m.state.value.draft!!.dirty)
     }
+
+    /** Switching projects before the draft is written keeps the edit in its project and leaves the other draft alone. */
+    @Test
+    fun anEditSurvivesAProjectSwitchWithinTheDebounce() = runTest {
+        val other = "/p/Other.autoflow"
+        val doc = SubtitleOps.fromCues(listOf(SrtCue(0, 1_000, "Other line"), SrtCue(2_000, 3_000, "Second")), "srt")
+        val created = (store.create(other, "Other", Mode.SUBTITLES) as CoreResult.Ok).value
+        val id = (ArtifactStore(fs, other).put(CoreJson.encodeToString(SubtitleDoc.serializer(), doc).encodeToByteArray(),
+            ArtifactKind.SUBTITLES, "json") as CoreResult.Ok).value.id
+        val second = (store.save(other, created.copy(subtitles = SubtitlesTool(current = id))) as CoreResult.Ok).value
+        val clip = current.state.value!!
+        fun draftOf(dir: String) = CoreJson.decodeFromString(DraftFile.serializer(), fs.read("$dir/.cache/st-draft.json").decodeToString())
+
+        current.set(OpenProject(other, second))
+        val m = model(this)
+        m.edit { SubtitleOps.delete(it, "c2") } // an unsaved edit of Other, written
+        advanceTimeBy(1_100); runCurrent()
+
+        current.set(clip)
+        m.open()
+        m.edit { SubtitleOps.delete(it, "c3") }
+        val edited = m.state.value.draft!!.doc
+        advanceTimeBy(500); runCurrent()
+        current.set(OpenProject(other, second))
+        m.open()
+        assertEquals(edited, draftOf(dir).doc, "the edit left the screen with its project")
+        assertNotNull(m.state.value.offer, "Other still offers its own draft")
+        advanceTimeBy(2_000); runCurrent()
+        assertEquals(1, draftOf(other).doc.cues.size, "and the late write did not replace it")
+    }
 }

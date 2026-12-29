@@ -16,12 +16,34 @@ import androidx.core.app.ServiceCompat
 import io.github.alalkipgen.autoflow.android.AndroidLanguage
 import io.github.alalkipgen.autoflow.android.selftest.SelfTestState.Status
 import io.github.alalkipgen.autoflow.ui.i18n.UiText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+
+/**
+ * One self-test run: [body] makes the report, an error becomes a CRASHED report under [title], and [onEnd] always runs.
+ * A run cancelled by the service's teardown is not a crash: the cancellation goes on and [onEnd] is told of it.
+ */
+internal suspend fun reportRun(title: String, body: suspend () -> String, onEnd: (report: String?, cancelled: Boolean) -> Unit) {
+    var md: String? = null
+    try {
+        md = body()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // Should not happen (the runners return values), but never lose the reason on the phone.
+        md = "# $title: CRASHED\n\n```\n${e.stackTraceToString().lines().take(40).joinToString("\n")}\n```\n"
+        SelfTestState.step("Report", Status.FAILED, "${e::class.simpleName}: ${e.message}")
+    } finally {
+        onEnd(md, !currentCoroutineContext().isActive)
+    }
+}
 
 /**
  * Runs the Self-test as a foreground service with a progress notification and a partial wake lock, so renders keep
@@ -56,22 +78,12 @@ class SelfTestService : Service() {
         val r = SelfTestRunner(this, startNotes = listOf(foreground)) { text, percent -> onProgress(text, percent) }
         runner = r
         job = scope.launch {
-            var md: String? = null
-            try {
+            reportRun("Auto Flow self-test", {
                 val report = r.run(mode)
-                md = r.save(report)
+                val md = r.save(report)
                 SelfTestState.step("Report", Status.OK, report.verdict().summary)
-            } catch (e: Exception) {
-                // Should not happen (the runner returns values), but never lose the reason on the phone.
-                md = "# Auto Flow self-test: CRASHED\n\n```\n${e.stackTraceToString().lines().take(40).joinToString("\n")}\n```\n"
-                SelfTestState.step("Report", Status.FAILED, "${e::class.simpleName}: ${e.message}")
-            } finally {
-                SelfTestState.finish(md)
-                wakeLock?.takeIf { it.isHeld }?.release()
-                ServiceCompat.stopForeground(this@SelfTestService, ServiceCompat.STOP_FOREGROUND_REMOVE)
-                notifyDone(md != null)
-                stopSelf()
-            }
+                md
+            }, ::end)
         }
         return START_NOT_STICKY
     }
@@ -81,22 +93,22 @@ class SelfTestService : Service() {
         val c = CloneTenMinutes(this) { text, percent -> onProgress(text, percent) }
         clone = c
         job = scope.launch {
-            var md: String? = null
-            try {
-                md = c.run()
+            reportRun("Auto Flow self-test, My voice 10 minutes", {
+                val md = c.run()
                 SelfTestState.step("Report", Status.OK, md.lineSequence().first().substringAfter(": "))
-            } catch (e: Exception) {
-                md = "# Auto Flow self-test, My voice 10 minutes: CRASHED\n\n```\n${e.stackTraceToString().lines().take(40).joinToString("\n")}\n```\n"
-                SelfTestState.step("Report", Status.FAILED, "${e::class.simpleName}: ${e.message}")
-            } finally {
-                SelfTestState.finish(md)
-                wakeLock?.takeIf { it.isHeld }?.release()
-                ServiceCompat.stopForeground(this@SelfTestService, ServiceCompat.STOP_FOREGROUND_REMOVE)
-                notifyDone(md != null)
-                stopSelf()
-            }
+                md
+            }, ::end)
         }
         return START_NOT_STICKY
+    }
+
+    /** Ends a run: the report on the screen, the foreground part gone, and the notification unless it was torn down. */
+    private fun end(report: String?, cancelled: Boolean) {
+        SelfTestState.finish(report)
+        wakeLock?.takeIf { it.isHeld }?.release()
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        if (!cancelled) notifyDone(report != null)
+        stopSelf()
     }
 
     /** Android 15+ limits mediaProcessing / dataSync services (6 h); stop cleanly instead of being killed. */

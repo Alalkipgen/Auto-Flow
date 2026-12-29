@@ -57,7 +57,7 @@ object SharedReceiver {
         val dir = File(holdDir).apply { mkdirs() }
         val name = SharedInbox.safeName(file.name)
         val part = File(dir, ".$name.${System.nanoTime()}.part")
-        if (!file.renameTo(part)) { file.copyTo(part, overwrite = true); file.delete() }
+        if (!file.renameTo(part)) { writingPart(part) { file.copyTo(part, overwrite = true) }; file.delete() }
         claim(part, dir, name)
     } catch (e: Exception) {
         false
@@ -79,7 +79,9 @@ object SharedReceiver {
         val dir = File(holdDir).apply { mkdirs() }
         val name = SharedInbox.safeName(withExtension(context, uri, displayName(context, uri) ?: "shared-${System.currentTimeMillis()}"))
         val part = File(dir, ".$name.${System.nanoTime()}.part")
-        val copied = context.contentResolver.openInputStream(uri)?.use { input -> part.outputStream().use { input.copyTo(it, BUFFER) } }
+        val copied = writingPart(part) {
+            context.contentResolver.openInputStream(uri)?.use { input -> part.outputStream().use { input.copyTo(it, BUFFER) } }
+        }
         if (copied == null) {
             part.delete()
             false
@@ -104,6 +106,14 @@ object SharedReceiver {
     }
 
     private const val BUFFER = 1 shl 16
+}
+
+/** [write] fills [part]; when it throws (a full disk, the other app's stream broke), the half-written part is deleted. */
+internal fun <T> writingPart(part: File, write: () -> T): T = try {
+    write()
+} catch (e: Exception) {
+    part.delete()
+    throw e
 }
 
 private val claimLock = Any()

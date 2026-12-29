@@ -88,8 +88,9 @@ an unknown mode is kept as it is and shows "Needs a newer app".
 - **Checks** never block Save: overlaps next, shorter than 700 ms, line too long (Burmese width as in
   captions), more than 2 lines, empty, not translated, original changed. Overlaps and empty lines
   offer Fix automatically as a draft edit.
-- **Draft:** edits go to `.cache/st-draft.json` (debounced 1 s). A newer draft on reopen offers
-  Restore / Discard; leaving with edits asks Save / Discard / Keep editing.
+- **Draft:** edits go to `.cache/st-draft.json` (debounced 1 s; opening another project or version writes
+  a waiting one first). A newer draft on reopen offers Restore / Discard; leaving with edits asks Save /
+  Discard / Keep editing.
 
 ## Translate
 
@@ -103,7 +104,8 @@ it runs.
 ## Export
 
 - **Text:** Burmese by default, Original offered.
-- **`.srt`:** instant; Share / Save to Downloads (desktop: the file in `exports/` + Open folder).
+- **`.srt`:** instant; Share / Save to Downloads (desktop: the file in `exports/` + Open folder). Blank
+  lines inside a line's text are left out, since a blank line ends a cue.
 - **Video with subtitles:** Dubbing's caption style card (look Clean / Boxed / Outline, colour,
   outline, box, size up to a custom factor), lines on screen 1 / 2 and line length Short / Long — by
   default from the frame (landscape 1 Short line, portrait and square 2 Long lines) — and Caption Place

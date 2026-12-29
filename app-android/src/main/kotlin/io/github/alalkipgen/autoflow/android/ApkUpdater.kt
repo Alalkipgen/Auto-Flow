@@ -88,8 +88,11 @@ class ApkUpdater(
     /** What Android's installer said ([UpdateStatusReceiver]). */
     internal fun onStatus(context: Context, status: Int, confirm: Intent?) {
         when (status) {
-            PackageInstaller.STATUS_PENDING_USER_ACTION -> confirm?.let {
-                runCatching { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            // Without the confirm screen nothing can go on: say so instead of showing Installing for ever.
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> if (confirm == null) {
+                _state.value = UpdateProgress.Failed(UpdateFailure.INSTALL)
+            } else {
+                runCatching { context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     .onFailure { _state.value = UpdateProgress.Failed(UpdateFailure.INSTALL) }
             }
             // On success Android replaces and stops this app; it opens updated.
@@ -105,15 +108,18 @@ class ApkUpdater(
             setSize(apk.length())
         }
         val id = installer.createSession(params)
-        installer.openSession(id).use { session ->
-            session.openWrite("base.apk", 0, apk.length()).use { out ->
-                apk.inputStream().use { it.copyTo(out) }
-                session.fsync(out)
+        abandonUnlessCommitted({ installer.abandonSession(id) }) { committed ->
+            installer.openSession(id).use { session ->
+                session.openWrite("base.apk", 0, apk.length()).use { out ->
+                    apk.inputStream().use { it.copyTo(out) }
+                    session.fsync(out)
+                }
+                // Mutable: the installer adds the status and the confirm screen's intent to it.
+                val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+                val status = PendingIntent.getBroadcast(app, id, Intent(app, UpdateStatusReceiver::class.java).setPackage(app.packageName), flags)
+                session.commit(status.intentSender)
+                committed()
             }
-            // Mutable: the installer adds the status and the confirm screen's intent to it.
-            val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
-            val status = PendingIntent.getBroadcast(app, id, Intent(app, UpdateStatusReceiver::class.java).setPackage(app.packageName), flags)
-            session.commit(status.intentSender)
         }
         true
     }.getOrDefault(false)
@@ -161,6 +167,20 @@ class ApkUpdater(
             }
             return d.digest().joinToString("") { "%02x".format(it) }
         }
+    }
+}
+
+/**
+ * Runs [block], which calls `committed` once the installer session is committed. When it throws before that, [abandon]
+ * drops the session: an uncommitted one keeps its copy of the package on the phone.
+ */
+internal fun abandonUnlessCommitted(abandon: () -> Unit, block: (committed: () -> Unit) -> Unit) {
+    var done = false
+    try {
+        block { done = true }
+    } catch (e: Exception) {
+        if (!done) runCatching(abandon)
+        throw e
     }
 }
 

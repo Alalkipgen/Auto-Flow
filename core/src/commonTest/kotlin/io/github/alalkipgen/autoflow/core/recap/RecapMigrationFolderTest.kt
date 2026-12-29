@@ -218,4 +218,15 @@ class RecapMigrationFolderTest {
 
         assertEquals(RecapMigration.Recovery.NoBackup, RecapMigration.recoverFromBackup(InMemoryFileSystem().apply { createDirectories("/q") }, "/q", null))
     }
+
+    /** A newer version's backup may not decode at all: the reason given is still its version. */
+    @Test
+    fun aNewerBackupThatDoesNotDecodeIsReportedAsNewer() {
+        val newer = """{"schemaVersion":${Project.SCHEMA_VERSION + 1},"mode":"A_MODE_OF_A_LATER_VERSION"}""".encodeToByteArray()
+        fs.writeDurably(backup, newer)
+        val result = RecapMigration.recoverFromBackup(fs, dir, "gemini-3.8-flash-tts")
+        assertEquals(RecapMigration.Recovery.Failed("The backup ${RecapMigration.BACKUP_FILE} is from a newer Auto Flow"), result)
+        assertFalse(fs.exists(main), "nothing was changed")
+        assertContentEquals(newer, fs.read(backup))
+    }
 }
