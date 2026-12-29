@@ -18,6 +18,10 @@ rules, Own or licensed footage, Ship, choice, or delete).
 Anything else (playlists, channels, profiles, live streams, other sites) is refused before any request,
 with "This link is not a single video the app can import".
 
+Every request, redirects included, goes only to a public host: `localhost`, `.local`, `.internal` and
+`.home.arpa` names, literal loopback, private and link-local addresses and ports over 65535 are
+refused. A public name that resolves to a private address is not looked up.
+
 ## Where it appears
 
 - Every step that picks one video: Movie Recap, Dubbing and Subtitles, and Quick Recap, Quick Subtitles
@@ -62,6 +66,9 @@ with "This link is not a single video the app can import".
 
 - Every request asks for a range of at most 10 MiB (YouTube's media hosts need it; the same rule
   applies everywhere).
+- A redirect to another site goes on without the file's cookie and sign-in.
+- An answer's `Content-Range` must start at the byte asked for. A host that ignores the range gets one
+  restart from zero, then the download fails; an empty file is never a finished one.
 - A part resumes from its saved bytes; each request retries 3 times with backoff; an expired signed
   link gets one fresh lookup at the picked height; when the site no longer offers it, the download
   fails instead of taking another quality.
@@ -73,6 +80,8 @@ with "This link is not a single video the app can import".
 - No sign-in, no browser session, no cookies of the user.
 - Cookies a site sets during one lookup stay in memory, go back only to that site's own hosts and are
   dropped when the lookup ends (TikTok's media host needs `tt_chain_token` from the page answer).
+  "Own hosts" means the last two labels, three under a suffix such as `co.uk`; an IP address is only
+  itself.
 - The link goes only to its own site; no download services of others.
 
 ## YouTube's player script

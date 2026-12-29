@@ -1,6 +1,8 @@
 package io.github.alalkipgen.autoflow.platform.link
 
 import com.alal.yft.extractor.api.ExtractorHttpResult
+import com.alal.yft.extractor.api.ExtractorProbeResult
+import com.alal.yft.extractor.api.SiteExtractionFailure
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import io.github.alalkipgen.autoflow.core.link.LinkFetch
@@ -18,6 +20,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
@@ -49,7 +52,10 @@ class LinkHttpTest {
 
     private fun answer(ex: HttpExchange) {
         val h = ex.requestHeaders
-        seen += mapOf("path" to ex.requestURI.path, "host" to h.getFirst("X-Host"), "range" to h.getFirst("Range"), "cookie" to h.getFirst("Cookie"))
+        seen += mapOf(
+            "path" to ex.requestURI.path, "host" to h.getFirst("X-Host"), "range" to h.getFirst("Range"), "cookie" to h.getFirst("Cookie"),
+            "authorization" to h.getFirst("Authorization"),
+        )
         when (ex.requestURI.path) {
             "/video.mp4" -> {
                 val range = h.getFirst("Range")?.removePrefix("bytes=")?.split('-')
@@ -65,6 +71,32 @@ class LinkHttpTest {
                 ex.close()
             }
             "/gone" -> { ex.sendResponseHeaders(403, -1); ex.close() }
+            "/unplaced" -> {
+                ex.sendResponseHeaders(206, 10)
+                ex.responseBody.use { it.write(body, 0, 10) }
+            }
+            "/ignores" -> {
+                if (h.getFirst("Range")?.startsWith("bytes=0-") == true) {
+                    val n = RangedDownloader.RANGE_BYTES.toInt()
+                    ex.responseHeaders.add("Content-Range", "bytes 0-${n - 1}/${body.size}")
+                    ex.sendResponseHeaders(206, n.toLong())
+                    ex.responseBody.use { it.write(body, 0, n) }
+                } else {
+                    ex.sendResponseHeaders(200, body.size.toLong())
+                    runCatching { ex.responseBody.use { it.write(body) } }
+                }
+            }
+            "/empty" -> { ex.sendResponseHeaders(200, -1); ex.close() }
+            "/past" -> {
+                ex.responseHeaders.add("Content-Range", "bytes */1000")
+                ex.sendResponseHeaders(416, -1)
+                ex.close()
+            }
+            "/tolocal" -> {
+                ex.responseHeaders.add("Location", "https://192.168.1.1/video.mp4")
+                ex.sendResponseHeaders(302, -1)
+                ex.close()
+            }
             "/page" -> {
                 ex.responseHeaders.add("Set-Cookie", "tt_chain_token=abc; Path=/; Domain=.tiktok.com")
                 val text = "hello".toByteArray()
@@ -141,5 +173,91 @@ class LinkHttpTest {
         assertEquals(listOf("tt_chain_token"), page.cookies.map { it.name })
         assertIs<ExtractorHttpResult.Failure>(http.get("http://www.tiktok.com/page", emptyMap(), 1_000))
         assertNull(UrlExtractorHttp.secure("https://user@www.tiktok.com/page"))
+    }
+
+    @Test
+    fun theSignInStaysWithItsOwnSiteAndUnsafeHeadersAreLeftOut() = runBlocking {
+        val headers = mapOf("Cookie" to "a=1", "authorization " to "Bearer t", "X-Broken" to "a\r\nb")
+        val file = LinkFile("https://www.example.com/moved", headers = headers, bytes = body.size.toLong())
+        assertIs<LinkFetch.Done>(downloader().download(file, File(dir, "e.mp4").path) {})
+        assertEquals("Bearer t", seen.first { it["path"] == "/moved" }["authorization"])
+        assertTrue(seen.filter { it["path"] == "/video.mp4" }.all { it["authorization"] == null && it["cookie"] == null })
+
+        seen.clear()
+        val http = UrlExtractorHttp(connect, retryDelaysMs = emptyList())
+        http.probe("https://www.example.com/moved", headers, 5_000)
+        assertTrue(seen.filter { it["path"] == "/video.mp4" }.all { it["authorization"] == null && it["cookie"] == null })
+    }
+
+    @Test
+    fun sitesUnderATwoPartSuffixAreNotOneSite() {
+        assertTrue(UrlExtractorHttp.sameSite("m.facebook.com", "www.facebook.com"))
+        assertTrue(UrlExtractorHttp.sameSite("video.bbc.co.uk", "www.bbc.co.uk"))
+        assertTrue(UrlExtractorHttp.sameSite("t.co", "a.t.co"))
+        assertFalse(UrlExtractorHttp.sameSite("bbc.co.uk", "evil.co.uk"))
+        assertFalse(UrlExtractorHttp.sameSite("a.example.com.au", "other.com.au"))
+        assertFalse(UrlExtractorHttp.sameSite("93.184.216.34", "1.2.216.34"))
+        assertTrue(UrlExtractorHttp.sameSite("93.184.216.34", "93.184.216.34"))
+    }
+
+    @Test
+    fun aPartAnswerWithoutItsRangeIsRefused() = runBlocking {
+        val to = File(dir, "f.mp4").path
+        val got = downloader().download(LinkFile("https://media.example.com/unplaced", bytes = 1_000), to) {}
+        assertIs<LinkFetch.Failed>(got)
+        assertEquals(1, seen.size)
+        assertFalse(File(to).exists())
+    }
+
+    @Test
+    fun aHostThatKeepsIgnoringTheRangeFailsAfterOneRestart() = runBlocking {
+        val got = downloader().download(LinkFile("https://media.example.com/ignores", bytes = body.size.toLong()), File(dir, "g.mp4").path) {}
+        assertIs<LinkFetch.Failed>(got)
+        assertEquals(4, seen.size)
+    }
+
+    @Test
+    fun pastTheEndIsDoneOnlyWhenTheSavedBytesAreTheWholeFile() = runBlocking {
+        val empty = File(dir, "h.mp4").path
+        assertIs<LinkFetch.Failed>(downloader().download(LinkFile("https://media.example.com/past"), empty) {})
+        assertFalse(File(empty).exists())
+        val whole = File(dir, "i.mp4").path
+        File(whole + RangedDownloader.PART).writeBytes(body.copyOf(1_000))
+        assertIs<LinkFetch.Done>(downloader().download(LinkFile("https://media.example.com/past"), whole) {})
+        assertContentEquals(body.copyOf(1_000), File(whole).readBytes())
+
+        val short = File(dir, "k.mp4").path
+        File(short + RangedDownloader.PART).writeBytes(body.copyOf(500))
+        assertIs<LinkFetch.Failed>(downloader().download(LinkFile("https://media.example.com/past"), short) {})
+        assertFalse(File(short).exists())
+    }
+
+    @Test
+    fun anEmptyAnswerIsNotADoneFile() = runBlocking {
+        val to = File(dir, "l.mp4").path
+        assertIs<LinkFetch.Failed>(downloader().download(LinkFile("https://media.example.com/empty"), to) {})
+        assertFalse(File(to).exists())
+    }
+
+    @Test
+    fun thisComputerAndItsNetworkAreRefused() = runBlocking {
+        val local = listOf(
+            "localhost", "app.localhost", "printer.local", "db.internal", "router.home.arpa", "localhost.",
+            "127.0.0.1", "127.1.2.3", "0.0.0.0", "10.0.0.8", "172.16.0.1", "172.31.255.255", "192.168.1.1",
+            "169.254.169.254", "100.64.0.1", "224.0.0.1", "[::1]", "[::]", "[fe80::1]", "[fd00::1]", "[::ffff:127.0.0.1]",
+        )
+        for (host in local) assertNull(UrlExtractorHttp.secure("https://$host/a.mp4"), host)
+        for (host in listOf("example.com", "93.184.216.34", "172.32.0.1", "[2606:4700::1111]", "localhost.example.com")) {
+            assertNotNull(UrlExtractorHttp.secure("https://$host/a.mp4"), host)
+        }
+        assertNull(UrlExtractorHttp.secure("https://example.com:99999/a.mp4"))
+
+        val http = UrlExtractorHttp(connect, retryDelaysMs = emptyList())
+        for (url in listOf("https://media.example.com/tolocal", "https://host:99999/a.mp4")) {
+            val refused = assertIs<ExtractorProbeResult.Refused>(http.probe(url, emptyMap(), 5_000), url)
+            assertEquals(SiteExtractionFailure.UNSUPPORTED_URL, refused.reason, url)
+        }
+        assertIs<LinkFetch.Failed>(downloader().download(LinkFile("https://media.example.com/tolocal"), File(dir, "j.mp4").path) {})
+        assertTrue(seen.none { it["host"] == "192.168.1.1" })
     }
 }

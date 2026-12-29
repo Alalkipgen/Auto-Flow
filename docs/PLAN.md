@@ -89,6 +89,9 @@ all six items shipped; Voice pace was merged on the owner's decision after its f
 
 On `main`, not yet released (CHANGELOG, Unreleased).
 
+- **Link import safety**: public `https` hosts only, cookie and sign-in kept to the link's site, and
+  wrong range answers fail cleanly; package file reads are capped (specs/link-import.md, Downloads and
+  Privacy).
 - **Paused jobs** can be cancelled or removed from Jobs, so a paused run no longer keeps the Needs-you
   badge lit (DESIGN.md › Screens, Jobs).
 - **Drag caption on preview** works on Recap Style, between captions too, and the big Play, layer picking

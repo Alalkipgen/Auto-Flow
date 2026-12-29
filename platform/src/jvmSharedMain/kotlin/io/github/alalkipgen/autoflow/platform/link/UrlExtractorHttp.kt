@@ -9,6 +9,9 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
+import java.net.Inet4Address
+import java.net.Inet6Address
+import java.net.InetAddress
 import java.net.URI
 import java.net.URL
 import java.util.Locale
@@ -20,7 +23,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * YFT's [ExtractorHttpClient] for Link import on the platform's own `HttpURLConnection` (Android and desktop alike):
- * `https` only, redirects followed by hand (at most [MAX_REDIRECTS], each hop `https`), a body over its cap fails
+ * `https` to public hosts only ([secure]), redirects followed by hand (at most [MAX_REDIRECTS], each hop checked the same), a body over its cap fails
  * instead of being cut, and no cookie jar — a lookup never sends a cookie it was not given. The cookies its own
  * responses set come back in [ExtractorHttpResult.Success.cookies], in memory, for the adapter to send only to that
  * site's media host (TikTok's `tt_chain_token`). Nothing is stored and no request carries the user's session.
@@ -41,8 +44,12 @@ class UrlExtractorHttp(
         withContext(Dispatchers.IO) {
             try {
                 var current = secure(url) ?: return@withContext ExtractorProbeResult.Refused(SiteExtractionFailure.UNSUPPORTED_URL)
+                val timeout = timeoutMillis.coerceIn(1, Int.MAX_VALUE.toLong()).toInt()
+                val site = current.host
                 repeat(MAX_REDIRECTS + 1) {
-                    val c = open(current, headers + mapOf("Range" to "bytes=0-0", "Accept-Encoding" to "identity"), timeoutMillis.toInt())
+                    ensureActive()
+                    val hop = hopHeaders(headers, sameSite(site, current.host))
+                    val c = open(current, hop + mapOf("Range" to "bytes=0-0", "Accept-Encoding" to "identity"), timeout)
                     try {
                         val code = c.responseCode
                         when {
@@ -58,6 +65,8 @@ class UrlExtractorHttp(
                 ExtractorProbeResult.Refused(SiteExtractionFailure.HTTP_STATUS)
             } catch (e: IOException) {
                 ExtractorProbeResult.Refused(SiteExtractionFailure.NETWORK, error = e.javaClass.simpleName.ifEmpty { "IOException" })
+            } catch (e: IllegalArgumentException) {
+                ExtractorProbeResult.Refused(SiteExtractionFailure.MALFORMED_RESPONSE, error = e.javaClass.simpleName)
             }
         }
 
@@ -89,10 +98,7 @@ class UrlExtractorHttp(
         val site = current.host.lowercase(Locale.US)
         val cookies = LinkedHashMap<Triple<String, String, String>, ResponseCookie>()
         repeat(MAX_REDIRECTS + 1) {
-            // The caller's headers belong to its site: a redirect off that site goes on without its cookie.
-            val sameSite = sameSite(site, current.host)
-            val hop = if (sameSite) headers else headers.filterKeys { !it.equals("Cookie", true) && !it.equals("Authorization", true) }
-            val c = open(current, hop, TIMEOUT_MS)
+            val c = open(current, hopHeaders(headers, sameSite(site, current.host)), TIMEOUT_MS)
             try {
                 if (body != null) {
                     c.requestMethod = "POST"
@@ -131,7 +137,7 @@ class UrlExtractorHttp(
         useCaches = false
         connectTimeout = minOf(timeoutMs, CONNECT_MS)
         readTimeout = timeoutMs
-        headers.forEach { (k, v) -> if (k.isNotBlank() && v.isNotBlank() && safe(k) && safe(v)) setRequestProperty(k.trim(), v.trim()) }
+        setHeaders(headers)
         if (getRequestProperty("User-Agent") == null) setRequestProperty("User-Agent", USER_AGENT)
     }
 
@@ -149,16 +155,71 @@ class UrlExtractorHttp(
         /** A current desktop browser's, for sites that refuse an unnamed client; adapters set their own where it matters. */
         const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
-        /** [url] as an `https` URL with no user info; null for anything else. */
+        /**
+         * [url] as an `https` URL with no user info to a public host; null for anything else. Names and literal
+         * addresses of this computer or its local network are refused (a public name that resolves to one is not
+         * looked up here).
+         */
         fun secure(url: String): URL? = runCatching {
             val uri = URI(url)
-            if (!uri.scheme.equals("https", ignoreCase = true) || uri.rawUserInfo != null || uri.host.isNullOrBlank()) null else uri.toURL()
+            val host = uri.host
+            if (!uri.scheme.equals("https", ignoreCase = true) || uri.rawUserInfo != null || host.isNullOrBlank() ||
+                uri.port > 65_535 || localHost(host)
+            ) null else uri.toURL()
         }.getOrNull()
 
-        /** Same registrable site, roughly: the last two labels match (`m.facebook.com` and `www.facebook.com`). */
+        private val LOCAL_NAMES = listOf("localhost", "local", "internal", "home.arpa")
+        private val IPV4 = Regex("""(0|[1-9]\d{0,2})(\.(0|[1-9]\d{0,2})){3}""")
+
+        private fun localHost(host: String): Boolean {
+            val h = host.lowercase(Locale.US).removeSuffix(".")
+            if (LOCAL_NAMES.any { h == it || h.endsWith(".$it") }) return true
+            if (h.startsWith("[")) {
+                // A literal address: nothing is looked up.
+                val a = InetAddress.getByName(h.removePrefix("[").removeSuffix("]"))
+                val uniqueLocal = a is Inet6Address && a.address[0].toInt() and 0xfe == 0xfc
+                return uniqueLocal || if (a is Inet4Address) localIpv4(a.hostAddress!!) else
+                    a.isLoopbackAddress || a.isAnyLocalAddress || a.isLinkLocalAddress || a.isSiteLocalAddress || a.isMulticastAddress
+            }
+            return if (h.all { it.isDigit() || it == '.' }) localIpv4(h) else false
+        }
+
+        /** [h] is digits and dots; any form but four plain decimal numbers is refused too. */
+        private fun localIpv4(h: String): Boolean {
+            if (!IPV4.matches(h)) return true
+            val (a, b, c, d) = h.split('.').map { it.toInt() }
+            if (a > 255 || b > 255 || c > 255 || d > 255) return true
+            return a == 0 || a == 10 || a == 127 || a >= 224 || (a == 100 && b in 64..127) || (a == 169 && b == 254) ||
+                (a == 172 && b in 16..31) || (a == 192 && b == 168)
+        }
+
+        /** Second-level labels of two-label public suffixes such as `co.uk`, `com.au` and `co.jp`. */
+        private val SECOND_LEVEL = setOf("ac", "co", "com", "edu", "gov", "ne", "net", "or", "org")
+
+        /**
+         * Same registrable site, roughly: the last two labels match (`m.facebook.com` and `www.facebook.com`), three
+         * under a suffix such as `co.uk`. An IP address is only the same as itself.
+         */
         internal fun sameSite(a: String, b: String): Boolean {
-            fun base(h: String) = h.lowercase(Locale.US).removeSuffix(".").split('.').takeLast(2).joinToString(".")
+            fun base(h: String): String {
+                val host = h.lowercase(Locale.US).removeSuffix(".")
+                if (':' in host || host.all { it.isDigit() || it == '.' }) return host
+                val labels = host.split('.')
+                val suffix = labels.size > 2 && labels.last().length == 2 && labels[labels.size - 2] in SECOND_LEVEL
+                return labels.takeLast(if (suffix) 3 else 2).joinToString(".")
+            }
             return base(a) == base(b)
+        }
+
+        /** [headers] for one hop: the cookie and the sign-in stay with the first request's site. */
+        internal fun hopHeaders(headers: Map<String, String>, sameSite: Boolean): Map<String, String> =
+            if (sameSite) headers else headers.filterKeys {
+                !it.trim().equals("Cookie", true) && !it.trim().equals("Authorization", true)
+            }
+
+        /** Sets the [headers] that are one line of plain text each; the others are left out. */
+        internal fun HttpURLConnection.setHeaders(headers: Map<String, String>) = headers.forEach { (k, v) ->
+            if (k.isNotBlank() && v.isNotBlank() && safe(k) && safe(v)) setRequestProperty(k.trim(), v.trim())
         }
 
         private fun safe(text: String) = text.all { it == '\t' || it in ' '..'~' }
